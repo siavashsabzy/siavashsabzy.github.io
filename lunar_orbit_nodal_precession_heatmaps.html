@@ -1,2 +1,2161 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lunar Orbit Nodal Precession</title></head><body><p>Lunar Orbit Nodal Precession Heatmaps</p></body></html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lunar Orbit Nodal Precession (Ω̇): J₂ + Earth Third-Body Perturbations</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    .math-eq {
+      font-family: 'Times New Roman', Georgia, serif;
+      letter-spacing: 0.01em;
+    }
+
+    .math-frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 0.18em;
+      font-size: 0.92em;
+      line-height: 1.15;
+    }
+    .math-frac > span:first-child {
+      border-bottom: 1px solid #334155;
+      padding: 0 0.25em 0.1em;
+    }
+    .math-frac > span:last-child {
+      padding: 0.1em 0.25em 0;
+    }
+
+    /* Clean light-theme range slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #2563eb 0%, #cbd5e1 50%, #dc2626 100%);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 18px;
+      width: 18px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 2.5px solid #0284c7;
+      margin-top: -6px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+    }
+    input[type="range"]::-moz-range-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #2563eb 0%, #cbd5e1 50%, #dc2626 100%);
+    }
+    input[type="range"]::-moz-range-thumb {
+      height: 18px;
+      width: 18px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 2.5px solid #0284c7;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+    }
+
+    .heatmap-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Subtle toast animation */
+    #export-toast {
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #export-toast.toast-hidden {
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+    }
+    #export-toast.toast-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased bg-slate-50 text-slate-900 selection:bg-sky-200 selection:text-slate-900">
+
+  <!-- Light-Themed Floating Hover Tooltip -->
+  <div id="tooltip" class="fixed z-50 pointer-events-none hidden bg-white/95 backdrop-blur-md border border-slate-200 rounded-xl shadow-xl p-3.5 text-xs w-72 text-slate-800">
+    <div class="flex items-center justify-between border-b border-slate-100 pb-2 mb-2">
+      <span id="tt-title" class="font-semibold text-slate-900 font-mono">i = 50°</span>
+      <span id="tt-status" class="px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-slate-100 text-slate-700">Valid</span>
+    </div>
+    <div id="tt-body" class="space-y-1.5 font-mono">
+      <!-- Populated dynamically -->
+    </div>
+  </div>
+
+  <!-- Non-Intrusive Export Confirmation Toast -->
+  <div id="export-toast" class="fixed bottom-5 right-5 z-50 toast-hidden bg-slate-900 text-white border border-slate-700 rounded-xl shadow-2xl px-4 py-3 flex items-center gap-3 max-w-sm">
+    <div class="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
+    </div>
+    <div class="min-w-0">
+      <div class="text-xs font-semibold text-white">PNG Figure Exported</div>
+      <div id="toast-detail" class="text-[11px] font-mono text-slate-300 truncate">lunar_omega_dot_i50deg.png</div>
+    </div>
+  </div>
+
+  <!-- Main Container -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+    <!-- 1. Header & Formula Card -->
+    <header class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm">
+      <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
+        <div class="space-y-2 max-w-2xl">
+          <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-700 text-xs font-medium">
+            <span class="w-1.5 h-1.5 rounded-full bg-sky-600"></span>
+            Lunar Astrodynamics &amp; Secular Perturbation Analysis
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+            Lunar Orbit Nodal Precession (<span class="text-sky-700">Ω̇</span>): J₂ + Earth Third-Body Perturbations
+          </h1>
+          <p class="text-sm text-slate-600 leading-relaxed">
+            Combined analytical secular nodal precession rate (<strong class="text-slate-800">Ω̇<sub>total</sub> = Ω̇<sub>J2</sub> + Ω̇<sub>Earth</sub></strong>) for a lunar spacecraft under the coplanar approximation (<span class="italic">i ≈ i'</span>), bounded up to <strong class="text-slate-800">80% of the lunar Hill radius (0.8 R<sub>H</sub>)</strong>, with publication-ready PNG export.
+          </p>
+        </div>
+
+        <!-- Physical Constants Badges -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-mono shrink-0">
+          <div class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+            <div class="text-slate-500 text-[10px]">μ<sub>M</sub> (Moon GM)</div>
+            <div class="text-slate-900 font-semibold">4,902.8001 km³/s²</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+            <div class="text-slate-500 text-[10px]">R<sub>M</sub> (Moon Radius)</div>
+            <div class="text-slate-900 font-semibold">1,737.4 km</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+            <div class="text-slate-500 text-[10px]">J<sub>2</sub> (Oblateness)</div>
+            <div class="text-slate-900 font-semibold">2.032 × 10⁻⁴</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+            <div class="text-slate-500 text-[10px]">n<sub>M</sub> (Moon Motion)</div>
+            <div class="text-slate-900 font-semibold">2.6617 × 10⁻⁶ rad/s</div>
+          </div>
+          <div class="bg-amber-50/70 border border-amber-200 rounded-lg px-3 py-2">
+            <div class="text-amber-700 text-[10px]">R<sub>H</sub> (Hill Radius)</div>
+            <div id="const-rh" class="text-amber-950 font-semibold">61,524 km</div>
+          </div>
+          <div class="bg-sky-50 border border-sky-200 rounded-lg px-3 py-2">
+            <div class="text-sky-700 text-[10px]">0.80 R<sub>H</sub> (Default a<sub>max</sub>)</div>
+            <div id="const-amax" class="text-sky-950 font-semibold">49,219 km</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Formatted Mathematical Equation Banner -->
+      <div class="mt-5 pt-4 border-t border-slate-100 overflow-x-auto">
+        <div class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 flex flex-col xl:flex-row xl:items-center justify-between gap-4 min-w-max">
+          <div class="math-eq text-base sm:text-lg text-slate-900 flex items-center flex-wrap gap-y-2">
+            <span class="font-semibold text-slate-900 mr-1.5">Ω̇<sub>total</sub>(a, e, i)</span>
+            <span class="mr-1.5">=</span>
+            <span class="text-indigo-700">−</span>
+            <span class="math-frac text-indigo-700">
+              <span>3</span>
+              <span>2</span>
+            </span>
+            <span class="math-frac text-indigo-700">
+              <span>√μ<sub>M</sub> J<sub>2</sub> R<sub>M</sub>²</span>
+              <span>a<sup>7/2</sup> (1 − e²)²</span>
+            </span>
+            <span class="text-indigo-700 ml-0.5">cos(i)</span>
+            <span class="mx-2 text-amber-700">−</span>
+            <span class="math-frac text-amber-700">
+              <span>3</span>
+              <span>4</span>
+            </span>
+            <span class="math-frac text-amber-700">
+              <span>n<sub>M</sub>²</span>
+              <span>√(μ<sub>M</sub> / a³)</span>
+            </span>
+            <span class="math-frac text-amber-700">
+              <span>cos(i)</span>
+              <span>√(1 − e²)</span>
+            </span>
+            <span class="text-amber-700 ml-1">(1 + 1.5 e²)</span>
+          </div>
+          <div class="flex items-center gap-4 text-xs font-sans shrink-0">
+            <span class="inline-flex items-center gap-1.5 text-indigo-700 font-medium">
+              <span class="w-2.5 h-2.5 rounded-sm bg-indigo-600"></span> Lunar J<sub>2</sub>
+            </span>
+            <span class="inline-flex items-center gap-1.5 text-amber-700 font-medium">
+              <span class="w-2.5 h-2.5 rounded-sm bg-amber-600"></span> Earth 3rd-Body
+            </span>
+            <span class="text-slate-500 font-mono text-[11px]">a<sub>min</sub> = 1,837.4 km, e ∈ [0, 0.95]</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 2. Sticky Interactive Control & Export Settings Bar -->
+    <section class="sticky top-2 z-30 bg-white/95 backdrop-blur-md border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3.5">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5 items-end">
+
+        <!-- Output Units -->
+        <div class="space-y-1">
+          <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">Units</label>
+          <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
+            <button id="btn-unit-deg" type="button" class="px-2 py-1.5 text-xs font-semibold rounded-lg transition-all bg-white text-slate-900 shadow-sm border border-slate-200/80">
+              deg/day
+            </button>
+            <button id="btn-unit-rad" type="button" class="px-2 py-1.5 text-xs font-medium rounded-lg transition-all text-slate-600 hover:text-slate-900">
+              rad/s
+            </button>
+          </div>
+        </div>
+
+        <!-- Color Scale -->
+        <div class="space-y-1">
+          <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">Color Scale</label>
+          <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
+            <button id="btn-scale-log" type="button" class="px-1.5 py-1.5 text-[11px] font-semibold rounded-lg transition-all bg-white text-slate-900 shadow-sm border border-slate-200/80">
+              Log₁₀ |Ω̇|
+            </button>
+            <button id="btn-scale-linear" type="button" class="px-1.5 py-1.5 text-[11px] font-medium rounded-lg transition-all text-slate-600 hover:text-slate-900">
+              Linear ±
+            </button>
+          </div>
+        </div>
+
+        <!-- X-Axis Scale -->
+        <div class="space-y-1">
+          <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">X-Axis (a)</label>
+          <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
+            <button id="btn-x-linear" type="button" class="px-2 py-1.5 text-xs font-semibold rounded-lg transition-all bg-white text-slate-900 shadow-sm border border-slate-200/80">
+              Linear a
+            </button>
+            <button id="btn-x-log" type="button" class="px-2 py-1.5 text-xs font-medium rounded-lg transition-all text-slate-600 hover:text-slate-900">
+              Log a
+            </button>
+          </div>
+        </div>
+
+        <!-- Max Semi-Major Axis -->
+        <div class="space-y-1 sm:col-span-2">
+          <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">Max Semi-Major Axis (a<sub>max</sub>)</label>
+          <div class="grid grid-cols-4 bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1">
+            <button data-maxa="hill80" type="button" class="maxa-btn px-1.5 py-1.5 text-[11px] font-mono font-semibold rounded-lg transition-all bg-sky-600 text-white shadow-sm">
+              80% R<sub>H</sub>
+            </button>
+            <button data-maxa="25000" type="button" class="maxa-btn px-1.5 py-1.5 text-[11px] font-mono font-medium rounded-lg transition-all text-slate-600 hover:text-slate-900">
+              25k km
+            </button>
+            <button data-maxa="12000" type="button" class="maxa-btn px-1.5 py-1.5 text-[11px] font-mono font-medium rounded-lg transition-all text-slate-600 hover:text-slate-900">
+              12k km
+            </button>
+            <button data-maxa="6000" type="button" class="maxa-btn px-1.5 py-1.5 text-[11px] font-mono font-medium rounded-lg transition-all text-slate-600 hover:text-slate-900">
+              6k km
+            </button>
+          </div>
+        </div>
+
+        <!-- Export Resolution -->
+        <div class="space-y-1">
+          <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">PNG Export Res</label>
+          <div class="grid grid-cols-3 bg-slate-100 p-1 rounded-xl border border-slate-200 gap-0.5">
+            <button data-res="1" type="button" class="res-btn px-1.5 py-1.5 text-[11px] font-mono font-medium rounded-lg transition-all text-slate-600 hover:text-slate-900">
+              1x
+            </button>
+            <button data-res="2" type="button" class="res-btn px-1.5 py-1.5 text-[11px] font-mono font-semibold rounded-lg transition-all bg-slate-900 text-white shadow-sm">
+              2x HD
+            </button>
+            <button data-res="3" type="button" class="res-btn px-1.5 py-1.5 text-[11px] font-mono font-medium rounded-lg transition-all text-slate-600 hover:text-slate-900">
+              3x
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Overlays & Export Metadata Toggle Row -->
+      <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex flex-wrap items-center gap-4">
+          <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Overlays:</span>
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none text-slate-700 hover:text-slate-950">
+            <input id="toggle-crossover" type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer" />
+            <span class="inline-block w-5 border-t-2 border-dashed border-amber-700"></span>
+            <span class="font-medium">J₂ = Earth crossover</span>
+          </label>
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none text-slate-700 hover:text-slate-950">
+            <input id="toggle-hill-apo" type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer" />
+            <span class="inline-block w-5 border-t-2 border-dashed border-rose-600"></span>
+            <span class="font-medium">r<sub>a</sub> = R<sub>H</sub> boundary</span>
+          </label>
+          <span class="inline-flex items-center gap-1.5 text-slate-600">
+            <span class="w-3.5 h-3.5 rounded-sm border border-slate-300" style="background-color: #f1f5f9; background-image: repeating-linear-gradient(-45deg, transparent, transparent 2px, #cbd5e1 2px, #cbd5e1 3.5px);"></span>
+            <span>Impact (<span class="font-mono text-slate-800">r<sub>p</sub> ≤ R<sub>M</sub></span>)</span>
+          </span>
+        </div>
+
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none text-slate-700 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg hover:bg-slate-100 transition-colors">
+          <input id="toggle-export-meta" type="checkbox" checked class="w-3.5 h-3.5 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer" />
+          <span class="font-medium text-[11px]">Include Title &amp; Legend in PNG Export</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- 3. Featured Primary Heatmap: i = 50° -->
+    <section class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <span class="px-2.5 py-0.5 rounded-md bg-sky-50 border border-sky-200 text-sky-700 font-mono text-xs font-semibold">
+              FEATURED FIGURE
+            </span>
+            <h2 class="text-lg sm:text-xl font-bold text-slate-900">
+              Inclination <span class="font-mono text-sky-700">i = 50°</span> (Prograde Lunar Orbit)
+            </h2>
+          </div>
+          <p class="text-xs text-slate-500 mt-1">
+            Hover or touch anywhere on the heatmap to inspect <span class="font-mono">a</span>, <span class="font-mono">a/R<sub>H</sub></span>, <span class="font-mono">e</span>, <span class="font-mono">h<sub>p</sub></span>, <span class="font-mono">r<sub>a</sub></span>, <span class="font-mono">Ω̇<sub>J2</sub></span>, <span class="font-mono">Ω̇<sub>Earth</sub></span>, <span class="font-mono">Ω̇<sub>total</sub></span>, and <span class="font-mono">T<sub>Ω</sub></span>.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span id="primary-amax-badge" class="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 text-xs font-mono">
+            a ∈ [1,837, 49,219] km
+          </span>
+          <button id="btn-export-primary" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white text-xs font-semibold shadow-sm transition-colors">
+            <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+            Export PNG
+          </button>
+        </div>
+      </div>
+
+      <!-- Primary Canvas Wrapper (includes dedicated vertical colorbar scale indicator) -->
+      <div class="relative w-full h-[380px] sm:h-[460px] lg:h-[510px] bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <canvas id="primary-canvas" class="heatmap-canvas"></canvas>
+      </div>
+
+      <!-- Key Astrodynamics Notes -->
+      <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 flex items-start gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-indigo-600 mt-1 shrink-0"></span>
+          <div>
+            <div class="font-semibold text-slate-900">Low-Altitude J₂ Regime</div>
+            <p class="text-slate-600 mt-0.5 leading-relaxed">Near the Moon (<span class="font-mono text-slate-800">a &lt; 3,850 km</span> circular), oblateness dominates with steep <span class="font-mono text-slate-800">a<sup>−7/2</sup></span> falloff. Switch to <strong>Log a</strong> or <strong>6k km</strong> zoom to inspect closely.</p>
+          </div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 flex items-start gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-600 mt-1 shrink-0"></span>
+          <div>
+            <div class="font-semibold text-slate-900">Earth Third-Body Regime</div>
+            <p class="text-slate-600 mt-0.5 leading-relaxed">Beyond the amber crossover contour up to <span class="font-mono text-slate-800">0.8 R<sub>H</sub></span>, Earth gravity dominates and scales as <span class="font-mono text-slate-800">a<sup>3/2</sup></span> with strong eccentricity amplification.</p>
+          </div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 flex items-start gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-rose-600 mt-1 shrink-0"></span>
+          <div>
+            <div class="font-semibold text-slate-900">Hill Sphere Stability Boundary</div>
+            <p class="text-slate-600 mt-0.5 leading-relaxed">Orbits above the crimson dashed <span class="font-mono text-slate-800">r<sub>a</sub> = R<sub>H</sub></span> contour reach apoapsis beyond <span class="font-mono text-slate-800">61,524 km</span>, entering the unstable Hill boundary region.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Multi-Inclination Comparison Grid -->
+    <section class="space-y-4">
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg sm:text-xl font-bold text-slate-900">Multi-Inclination Comparison Grid</h2>
+          <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+            Six inclinations (<span class="font-mono text-slate-800">0°, 30°, 50°, 75°, 110°, 140°</span>) on a unified shared scale. Export the full 6-panel figure or any individual panel with its own full colorbar.
+          </p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+          <!-- Shared Horizontal Colorbar Legend -->
+          <div class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 w-full sm:w-80">
+            <div class="flex items-center justify-between text-[11px] font-mono text-slate-600 mb-1">
+              <span id="shared-cb-title" class="font-semibold text-slate-800">Scale: log₁₀(|Ω̇|) [deg/day]</span>
+              <span id="shared-cb-mode" class="text-sky-700 font-medium">Viridis</span>
+            </div>
+            <canvas id="shared-colorbar-canvas" class="w-full h-3.5 rounded border border-slate-300 block"></canvas>
+            <div id="shared-cb-ticks" class="flex justify-between text-[10px] font-mono text-slate-600 mt-1">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <button id="btn-export-grid" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white text-xs font-semibold shadow-sm transition-colors shrink-0">
+            <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+            Export Grid PNG
+          </button>
+        </div>
+      </div>
+
+      <!-- 6-Panel Responsive Grid -->
+      <div id="comparison-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <!-- Generated dynamically -->
+      </div>
+    </section>
+
+    <!-- 5. Custom Inclination Explorer (WITH Dedicated On-Screen Colorbar & Export PNG) -->
+    <section class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 pb-4 border-b border-slate-100">
+        <div>
+          <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-sky-700">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+            Custom Inclination Explorer
+          </div>
+          <h2 class="text-lg sm:text-xl font-bold text-slate-900 mt-0.5">
+            Interactive Inclination Sweep (<span class="font-mono text-sky-700">0° – 180°</span>)
+          </h2>
+        </div>
+
+        <button id="btn-export-custom" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 active:bg-sky-800 text-white text-xs font-semibold shadow-sm transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+          Export Custom Figure PNG
+        </button>
+      </div>
+
+      <div class="flex flex-col lg:flex-row gap-6 items-stretch">
+        <!-- Left Control Sidebar -->
+        <div class="lg:w-80 shrink-0 flex flex-col justify-between space-y-4">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <label for="custom-inc-input" class="text-xs font-semibold text-slate-700">Inclination <span class="font-mono">i</span> (deg)</label>
+              <div class="flex items-center gap-1">
+                <input id="custom-inc-input" type="number" min="0" max="180" step="0.1" value="63.4" class="w-20 px-2.5 py-1 text-right font-mono text-sm font-bold text-sky-700 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                <span class="font-mono text-sm font-bold text-slate-500">°</span>
+              </div>
+            </div>
+
+            <input id="custom-inc-slider" type="range" min="0" max="180" step="0.5" value="63.4" class="w-full" />
+
+            <div class="flex justify-between text-[10px] font-mono text-slate-500">
+              <span>0° Prograde</span>
+              <span>90° Polar</span>
+              <span>180° Retrograde</span>
+            </div>
+
+            <div class="pt-3 border-t border-slate-200 space-y-1.5 text-xs font-mono">
+              <div class="flex items-center justify-between">
+                <span class="text-slate-500">cos(i)</span>
+                <span id="custom-cos-readout" class="font-semibold text-slate-900">+0.4478</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-500">Direction</span>
+                <span id="custom-dir-readout" class="font-sans font-semibold text-sky-700">Westward (Ω̇ &lt; 0)</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-500">Ω̇ (a=10k, e=0)</span>
+                <span id="custom-sample-readout" class="font-semibold text-slate-800">—</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Inclination Presets -->
+          <div class="space-y-1.5">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Quick Mission Presets</div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button data-preset="0" type="button" class="preset-inc-btn px-2 py-1.5 text-[11px] font-mono bg-slate-50 hover:bg-sky-50 hover:border-sky-300 border border-slate-200 rounded-lg text-slate-700 transition-colors">0°</button>
+              <button data-preset="28.5" type="button" class="preset-inc-btn px-2 py-1.5 text-[11px] font-mono bg-slate-50 hover:bg-sky-50 hover:border-sky-300 border border-slate-200 rounded-lg text-slate-700 transition-colors">28.5°</button>
+              <button data-preset="50" type="button" class="preset-inc-btn px-2 py-1.5 text-[11px] font-mono bg-slate-50 hover:bg-sky-50 hover:border-sky-300 border border-slate-200 rounded-lg text-slate-700 transition-colors">50°</button>
+              <button data-preset="63.4" type="button" class="preset-inc-btn px-2 py-1.5 text-[11px] font-mono bg-slate-50 hover:bg-sky-50 hover:border-sky-300 border border-slate-200 rounded-lg text-slate-700 transition-colors">63.4°</button>
+              <button data-preset="89" type="button" class="preset-inc-btn px-2 py-1.5 text-[11px] font-mono bg-slate-50 hover:bg-sky-50 hover:border-sky-300 border border-slate-200 rounded-lg text-slate-700 transition-colors">89°</button>
+              <button data-preset="90" type="button" class="preset-inc-btn px-2 py-1.5 text-[11px] font-mono bg-slate-50 hover:bg-sky-50 hover:border-sky-300 border border-slate-200 rounded-lg text-slate-700 transition-colors">90° Polar</button>
+              <button data-preset="110" type="button" class="preset-inc-btn px-2 py-1.5 text-[11px] font-mono bg-slate-50 hover:bg-sky-50 hover:border-sky-300 border border-slate-200 rounded-lg text-slate-700 transition-colors">110°</button>
+              <button data-preset="130" type="button" class="preset-inc-btn px-2 py-1.5 text-[11px] font-mono bg-slate-50 hover:bg-sky-50 hover:border-sky-300 border border-slate-200 rounded-lg text-slate-700 transition-colors">130°</button>
+              <button data-preset="180" type="button" class="preset-inc-btn px-2 py-1.5 text-[11px] font-mono bg-slate-50 hover:bg-sky-50 hover:border-sky-300 border border-slate-200 rounded-lg text-slate-700 transition-colors">180°</button>
+            </div>
+          </div>
+
+          <p class="text-[11px] text-slate-500 leading-relaxed">
+            This canvas displays its own live vertical colorbar scale indicator. Clicking <strong>Export Custom Figure PNG</strong> exports the full figure with axes, active contours, legend, and labeled colorbar at your chosen resolution.
+          </p>
+        </div>
+
+        <!-- Custom Explorer Canvas WITH Dedicated On-Screen Colorbar Scale Indicator -->
+        <div class="flex-1 min-h-[340px] sm:min-h-[410px] bg-white rounded-xl border border-slate-200 overflow-hidden relative">
+          <canvas id="custom-canvas" class="heatmap-canvas"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="pt-3 pb-6 border-t border-slate-200 text-center text-xs text-slate-500">
+      Secular lunar orbit nodal precession model (Lunar J₂ + Earth quadrupole third-body average, coplanar approximation i ≈ i'). Bounded at 0.80 R<sub>H</sub> ≈ 49,219 km.
+    </footer>
+
+  </div>
+
+  <script>
+    /**
+     * Publication-Grade Light-Theme Lunar Orbit Nodal Precession Visualizer & PNG Exporter
+     * Combines lunar J2 oblateness and Earth third-body gravity perturbations.
+     * Supports 1x / 2x HD / 3x Print PNG figure export with full axes, titles, legends, and colorbar scale indicators.
+     */
+
+    // =========================================================================
+    // 1. PHYSICAL CONSTANTS & DERIVED QUANTITIES
+    // =========================================================================
+    const CONSTANTS = (() => {
+      const MU_M = 4902.8001;       // Lunar gravitational parameter [km^3 / s^2]
+      const MU_E = 398600.4418;     // Earth gravitational parameter [km^3 / s^2]
+      const A_EM = 384400.0;        // Earth-Moon mean semi-major axis [km]
+      const R_M  = 1737.4;          // Moon mean equatorial radius [km]
+      const J2   = 2.032e-4;        // Moon J2 zonal harmonic [dimensionless]
+      const N_M  = 2.6617e-6;       // Moon mean motion around Earth [rad / s]
+
+      // Lunar Hill radius [km]: R_H = a_EM * (mu_M / (3 * mu_E))^(1/3)
+      const R_H = A_EM * Math.cbrt(MU_M / (3 * MU_E));
+
+      // Default maximum physical semi-major axis = 80% of Hill radius [km]
+      const A_MAX_HILL80 = 0.80 * R_H;
+
+      const RAD_S_TO_DEG_DAY = (180 / Math.PI) * 86400;
+      const SECONDS_PER_YEAR = 365.25 * 86400;
+
+      return {
+        MU_M,
+        MU_E,
+        A_EM,
+        R_M,
+        J2,
+        N_M,
+        R_H,
+        A_MAX_HILL80,
+        A_MIN: R_M + 100.0,         // 1837.4 km (100 km minimum circular altitude)
+        E_MIN: 0.0,
+        E_MAX: 0.95,
+        RAD_S_TO_DEG_DAY,
+        SECONDS_PER_YEAR
+      };
+    })();
+
+    const SQRT_MU_M = Math.sqrt(CONSTANTS.MU_M);
+    const J2_COEFF = 1.5 * SQRT_MU_M * CONSTANTS.J2 * CONSTANTS.R_M * CONSTANTS.R_M;
+    const EARTH_COEFF = 0.75 * (CONSTANTS.N_M * CONSTANTS.N_M) / SQRT_MU_M;
+    // Crossover: a^5 = CROSS_NUM / ((1 - e^2)^(3/2) * (1 + 1.5 e^2))
+    const CROSS_NUM = (2 * CONSTANTS.MU_M * CONSTANTS.J2 * CONSTANTS.R_M * CONSTANTS.R_M) / (CONSTANTS.N_M * CONSTANTS.N_M);
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      unit: 'deg/day',             // 'deg/day' | 'rad/s'
+      scaleMode: 'log',            // 'log' (Viridis) | 'linear' (RdBu)
+      xScale: 'linear',            // 'linear' | 'log'
+      maxAMode: 'hill80',          // 'hill80' | '25000' | '12000' | '6000'
+      maxA: CONSTANTS.A_MAX_HILL80,
+      showCrossover: true,
+      showHillApo: true,
+      exportScale: 2,              // 1 | 2 | 3
+      exportIncludeMeta: true,     // Include title, subtitle, and bottom legend in PNG exports
+      customInc: 63.4,
+      gridInclinations: [
+        { deg: 0,   label: 'Equatorial Prograde' },
+        { deg: 30,  label: 'Low-Inclination Prograde' },
+        { deg: 50,  label: 'Mid-Inclination Prograde' },
+        { deg: 75,  label: 'High-Inclination Prograde' },
+        { deg: 110, label: 'High-Inclination Retrograde' },
+        { deg: 140, label: 'Mid-Inclination Retrograde' }
+      ],
+      scaleBounds: {
+        linearMax: 1.0,
+        logMin: -2.0,
+        logMax: 1.5
+      }
+    };
+
+    // High-resolution cached i=0° base field for crisp live rendering AND 3x Print PNG export
+    const GRID_NX = 480;
+    const GRID_NY = 320;
+    const baseField = {
+      omega0: new Float64Array(GRID_NX * GRID_NY),
+      valid: new Uint8Array(GRID_NX * GRID_NY),
+      maxA: -1,
+      xScale: ''
+    };
+
+    // =========================================================================
+    // 3. PHYSICS, COORDINATE MAPPING & FORMATTING HELPERS
+    // =========================================================================
+    function safeCosDeg(deg) {
+      const c = Math.cos((deg * Math.PI) / 180);
+      return Math.abs(c) < 1e-12 ? 0 : c;
+    }
+
+    function aToNormX(a) {
+      if (state.xScale === 'log') {
+        return (Math.log(a) - Math.log(CONSTANTS.A_MIN)) / (Math.log(state.maxA) - Math.log(CONSTANTS.A_MIN));
+      }
+      return (a - CONSTANTS.A_MIN) / (state.maxA - CONSTANTS.A_MIN);
+    }
+
+    function normXToA(u) {
+      const clamped = Math.max(0, Math.min(1, u));
+      if (state.xScale === 'log') {
+        return CONSTANTS.A_MIN * Math.pow(state.maxA / CONSTANTS.A_MIN, clamped);
+      }
+      return CONSTANTS.A_MIN + clamped * (state.maxA - CONSTANTS.A_MIN);
+    }
+
+    function computeOmegaDot(a, e, incDeg) {
+      const cosI = safeCosDeg(incDeg);
+      if (cosI === 0) {
+        return { j2: 0, earth: 0, total: 0 };
+      }
+      const n = Math.sqrt(CONSTANTS.MU_M / (a * a * a));
+      const oneMinusE2 = 1 - e * e;
+      const p = a * oneMinusE2;
+
+      const omegaJ2 = -1.5 * n * CONSTANTS.J2 * Math.pow(CONSTANTS.R_M / p, 2) * cosI;
+      const omegaEarth = -0.75 * ((CONSTANTS.N_M * CONSTANTS.N_M) / n) * (cosI / Math.sqrt(oneMinusE2)) * (1 + 1.5 * e * e);
+
+      return {
+        j2: omegaJ2,
+        earth: omegaEarth,
+        total: omegaJ2 + omegaEarth
+      };
+    }
+
+    function crossoverSemiMajorAxis(e) {
+      const oneMinusE2 = 1 - e * e;
+      const denom = Math.pow(oneMinusE2, 1.5) * (1 + 1.5 * e * e);
+      return Math.pow(CROSS_NUM / denom, 0.2);
+    }
+
+    function toDisplayUnit(valRadS) {
+      return state.unit === 'deg/day' ? valRadS * CONSTANTS.RAD_S_TO_DEG_DAY : valRadS;
+    }
+
+    function niceCeil(val) {
+      if (val <= 0) return 1;
+      const exp = Math.floor(Math.log10(val));
+      const pow10 = Math.pow(10, exp);
+      const frac = val / pow10;
+      let nice;
+      if (frac <= 1.2) nice = 1.2;
+      else if (frac <= 1.5) nice = 1.5;
+      else if (frac <= 2.0) nice = 2.0;
+      else if (frac <= 2.5) nice = 2.5;
+      else if (frac <= 3.0) nice = 3.0;
+      else if (frac <= 4.0) nice = 4.0;
+      else if (frac <= 5.0) nice = 5.0;
+      else if (frac <= 6.0) nice = 6.0;
+      else if (frac <= 8.0) nice = 8.0;
+      else nice = 10.0;
+      return nice * pow10;
+    }
+
+    function updateBaseFieldAndBounds() {
+      const eMin = CONSTANTS.E_MIN;
+      const eMax = CONSTANTS.E_MAX;
+      const validAbsRadS = [];
+      const needsRecompute = (baseField.maxA !== state.maxA) || (baseField.xScale !== state.xScale);
+
+      if (needsRecompute) {
+        const aCols = new Float64Array(GRID_NX);
+        for (let ix = 0; ix < GRID_NX; ix++) {
+          aCols[ix] = normXToA(ix / (GRID_NX - 1));
+        }
+
+        for (let iy = 0; iy < GRID_NY; iy++) {
+          const e = eMax - (iy / (GRID_NY - 1)) * (eMax - eMin);
+          const oneMinusE2 = 1 - e * e;
+          const sqrtOneMinusE2 = Math.sqrt(oneMinusE2);
+          const eFactorJ2 = 1 / (oneMinusE2 * oneMinusE2);
+          const eFactorEarth = (1 + 1.5 * e * e) / sqrtOneMinusE2;
+
+          for (let ix = 0; ix < GRID_NX; ix++) {
+            const a = aCols[ix];
+            const idx = iy * GRID_NX + ix;
+            const rp = a * (1 - e);
+
+            if (rp <= CONSTANTS.R_M) {
+              baseField.valid[idx] = 0;
+              baseField.omega0[idx] = 0;
+            } else {
+              baseField.valid[idx] = 1;
+              const j2 = -(J2_COEFF * eFactorJ2) / Math.pow(a, 3.5);
+              const earth = -(EARTH_COEFF * eFactorEarth) * Math.pow(a, 1.5);
+              const total = j2 + earth;
+              baseField.omega0[idx] = total;
+              validAbsRadS.push(Math.abs(total));
+            }
+          }
+        }
+        baseField.maxA = state.maxA;
+        baseField.xScale = state.xScale;
+      } else {
+        for (let i = 0; i < baseField.omega0.length; i++) {
+          if (baseField.valid[i]) {
+            validAbsRadS.push(Math.abs(baseField.omega0[i]));
+          }
+        }
+      }
+
+      validAbsRadS.sort((a, b) => a - b);
+      const n = validAbsRadS.length;
+      const p95RadS = validAbsRadS[Math.floor(n * 0.95)] || 1e-6;
+      const p01RadS = validAbsRadS[Math.floor(n * 0.01)] || 1e-9;
+      const p995RadS = validAbsRadS[Math.floor(n * 0.995)] || 1e-5;
+
+      state.scaleBounds.linearMax = niceCeil(toDisplayUnit(p95RadS));
+
+      const logMinRaw = Math.log10(Math.max(toDisplayUnit(p01RadS) * 0.25, 1e-13));
+      const logMaxRaw = Math.log10(Math.max(toDisplayUnit(p995RadS), 1e-11));
+      state.scaleBounds.logMin = Math.floor(logMinRaw * 2) / 2;
+      state.scaleBounds.logMax = Math.ceil(logMaxRaw * 2) / 2;
+    }
+
+    function formatOmega(valDisplay, compact = false) {
+      if (Math.abs(valDisplay) < 1e-18) return '0';
+      if (state.unit === 'deg/day') {
+        const abs = Math.abs(valDisplay);
+        if (abs >= 100) return valDisplay.toFixed(compact ? 0 : 1);
+        if (abs >= 1)   return valDisplay.toFixed(compact ? 2 : 3);
+        if (abs >= 0.01) return valDisplay.toFixed(compact ? 2 : 4);
+        return valDisplay.toExponential(compact ? 1 : 2);
+      }
+      return valDisplay.toExponential(compact ? 1 : 2);
+    }
+
+    function formatSignedOmega(valDisplay) {
+      if (Math.abs(valDisplay) < 1e-18) return '0';
+      const sign = valDisplay > 0 ? '+' : '';
+      return sign + formatOmega(valDisplay, false);
+    }
+
+    function formatPeriod(omegaRadS) {
+      const abs = Math.abs(omegaRadS);
+      if (abs < 1e-18) return '∞ (polar)';
+      const years = (2 * Math.PI) / (abs * CONSTANTS.SECONDS_PER_YEAR);
+      if (years >= 1000) return `${years.toExponential(2)} yr`;
+      if (years >= 10)   return `${years.toFixed(1)} yr`;
+      if (years >= 0.25) return `${years.toFixed(2)} yr`;
+      return `${(years * 365.25).toFixed(1)} days`;
+    }
+
+    function formatDeg(deg) {
+      return Number(deg).toFixed(1).replace(/\.0$/, '');
+    }
+
+    function getXTicks() {
+      if (state.xScale === 'log') {
+        const candidates = [2000, 3000, 5000, 10000, 20000, 30000, 40000, CONSTANTS.A_MAX_HILL80];
+        return candidates.filter((v) => v >= CONSTANTS.A_MIN * 1.01 && v <= state.maxA * 1.005);
+      }
+      if (state.maxAMode === '6000')  return [2000, 3000, 4000, 5000, 6000];
+      if (state.maxAMode === '12000') return [2000, 4000, 6000, 8000, 10000, 12000];
+      if (state.maxAMode === '25000') return [2000, 5000, 10000, 15000, 20000, 25000];
+      return [2000, 10000, 20000, 30000, 40000, CONSTANTS.A_MAX_HILL80];
+    }
+
+    function formatTickA(aVal, compact) {
+      if (Math.abs(aVal - CONSTANTS.A_MAX_HILL80) < 50) {
+        return compact ? '49.2k' : '49,219';
+      }
+      if (compact) {
+        return aVal >= 1000 ? `${(aVal / 1000).toFixed(aVal % 1000 === 0 ? 0 : 1)}k` : `${aVal}`;
+      }
+      return Math.round(aVal).toLocaleString();
+    }
+
+    // =========================================================================
+    // 4. PUBLICATION-GRADE COLORMAPS (Viridis & RdBu)
+    // =========================================================================
+    const VIRIDIS_STOPS = [
+      [0.00, [68,  1,   84]],
+      [0.14, [72,  40,  120]],
+      [0.28, [62,  73,  137]],
+      [0.42, [49,  104, 142]],
+      [0.56, [38,  130, 142]],
+      [0.70, [53,  183, 121]],
+      [0.85, [144, 215, 67]],
+      [1.00, [253, 231, 37]]
+    ];
+
+    const RDBU_STOPS = [
+      [0.00, [5,   48,  97]],
+      [0.15, [33,  102, 172]],
+      [0.32, [103, 169, 207]],
+      [0.44, [209, 229, 240]],
+      [0.50, [255, 255, 255]],
+      [0.56, [253, 219, 199]],
+      [0.68, [239, 138, 98]],
+      [0.85, [178, 24,  43]],
+      [1.00, [103, 0,   31]]
+    ];
+
+    function sampleColormap(stops, t) {
+      const c = Math.max(0, Math.min(1, t));
+      for (let i = 0; i < stops.length - 1; i++) {
+        const [t0, c0] = stops[i];
+        const [t1, c1] = stops[i + 1];
+        if (c >= t0 && c <= t1) {
+          const u = (c - t0) / (t1 - t0);
+          return [
+            Math.round(c0[0] + u * (c1[0] - c0[0])),
+            Math.round(c0[1] + u * (c1[1] - c0[1])),
+            Math.round(c0[2] + u * (c1[2] - c0[2]))
+          ];
+        }
+      }
+      return stops[stops.length - 1][1];
+    }
+
+    const LUT_LOG = new Uint8Array(256 * 3);
+    const LUT_LINEAR = new Uint8Array(256 * 3);
+    for (let i = 0; i < 256; i++) {
+      const t = i / 255;
+      const cv = sampleColormap(VIRIDIS_STOPS, t);
+      LUT_LOG[i * 3]     = cv[0];
+      LUT_LOG[i * 3 + 1] = cv[1];
+      LUT_LOG[i * 3 + 2] = cv[2];
+
+      const cr = sampleColormap(RDBU_STOPS, t);
+      LUT_LINEAR[i * 3]     = cr[0];
+      LUT_LINEAR[i * 3 + 1] = cr[1];
+      LUT_LINEAR[i * 3 + 2] = cr[2];
+    }
+
+    // =========================================================================
+    // 5. SHARED CORE DRAWING ENGINE (Used by BOTH Live Views & PNG Exporter)
+    // =========================================================================
+    const offscreenCanvas = document.createElement('canvas');
+    offscreenCanvas.width = GRID_NX;
+    offscreenCanvas.height = GRID_NY;
+    const offscreenCtx = offscreenCanvas.getContext('2d');
+    const offscreenImg = offscreenCtx.createImageData(GRID_NX, GRID_NY);
+
+    function renderHeatmapPixelsToOffscreen(incDeg) {
+      const data = offscreenImg.data;
+      const cosI = safeCosDeg(incDeg);
+      const isPolarZero = (cosI === 0);
+      const unitFactor = state.unit === 'deg/day' ? CONSTANTS.RAD_S_TO_DEG_DAY : 1;
+      const isLog = state.scaleMode === 'log';
+      const linMax = state.scaleBounds.linearMax;
+      const logMin = state.scaleBounds.logMin;
+      const logSpan = Math.max(1e-6, state.scaleBounds.logMax - logMin);
+      const lut = isLog ? LUT_LOG : LUT_LINEAR;
+
+      for (let iy = 0; iy < GRID_NY; iy++) {
+        for (let ix = 0; ix < GRID_NX; ix++) {
+          const idx = iy * GRID_NX + ix;
+          const p = idx * 4;
+
+          if (!baseField.valid[idx]) {
+            // Light neutral mask (#f1f5f9) with crisp diagonal slate hatching (#cbd5e1)
+            const hatch = ((ix + iy) % 10) < 2;
+            data[p]     = hatch ? 203 : 241;
+            data[p + 1] = hatch ? 213 : 245;
+            data[p + 2] = hatch ? 225 : 249;
+            data[p + 3] = 255;
+            continue;
+          }
+
+          if (isPolarZero) {
+            // Graceful neutral fill for i = 90° (Ω̇ = 0 everywhere)
+            data[p]     = isLog ? 238 : 255;
+            data[p + 1] = isLog ? 242 : 255;
+            data[p + 2] = isLog ? 246 : 255;
+            data[p + 3] = 255;
+            continue;
+          }
+
+          const val = baseField.omega0[idx] * cosI * unitFactor;
+          let t;
+          if (isLog) {
+            const absVal = Math.abs(val);
+            t = absVal < 1e-18 ? 0 : (Math.log10(absVal) - logMin) / logSpan;
+          } else {
+            t = 0.5 + 0.5 * (val / linMax);
+          }
+
+          const lutIdx = Math.max(0, Math.min(255, Math.round(t * 255))) * 3;
+          data[p]     = lut[lutIdx];
+          data[p + 1] = lut[lutIdx + 1];
+          data[p + 2] = lut[lutIdx + 2];
+          data[p + 3] = 255;
+        }
+      }
+      offscreenCtx.putImageData(offscreenImg, 0, 0);
+    }
+
+    /**
+     * Draws a complete heatmap plot area (pixels, gridlines, impact boundary, overlays,
+     * polar notice if i=90°, crisp border, axes, ticks, and axis titles).
+     */
+    function drawPlotCore(ctx, incDeg, x0, y0, pw, ph, opts = {}) {
+      const compact = Boolean(opts.compact);
+      const showInlineLabels = Boolean(opts.showInlineLabels);
+      const showXTitle = opts.showXTitle !== false;
+      const showYTitle = opts.showYTitle !== false;
+      const eMin = CONSTANTS.E_MIN;
+      const eMax = CONSTANTS.E_MAX;
+
+      // 1. Heatmap pixel layer
+      renderHeatmapPixelsToOffscreen(incDeg);
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(offscreenCanvas, x0, y0, pw, ph);
+
+      // 2. Subtle reference gridlines
+      ctx.save();
+      ctx.strokeStyle = (state.scaleMode === 'log' && safeCosDeg(incDeg) !== 0)
+        ? 'rgba(255, 255, 255, 0.14)'
+        : 'rgba(15, 23, 42, 0.08)';
+      ctx.lineWidth = 1;
+      for (const eVal of [0.2, 0.4, 0.6, 0.8]) {
+        const py = y0 + (1 - (eVal - eMin) / (eMax - eMin)) * ph;
+        ctx.beginPath();
+        ctx.moveTo(x0, py);
+        ctx.lineTo(x0 + pw, py);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 3. Lunar impact boundary (r_p = R_M => e = 1 - R_M / a)
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x0, y0, pw, ph);
+      ctx.clip();
+
+      ctx.beginPath();
+      const impSteps = 180;
+      for (let i = 0; i <= impSteps; i++) {
+        const a = normXToA(i / impSteps);
+        const e = 1 - CONSTANTS.R_M / a;
+        const px = x0 + (i / impSteps) * pw;
+        const py = y0 + (1 - (e - eMin) / (eMax - eMin)) * ph;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = compact ? 1.25 : 1.75;
+      ctx.stroke();
+
+      // Label inside top-left masked region if enough horizontal room
+      const uAtTop = aToNormX(CONSTANTS.R_M / (1 - 0.85));
+      if (uAtTop > 0.12) {
+        const label = compact ? 'Impact' : 'Impact: r_p ≤ R_M';
+        ctx.font = compact ? '600 9.5px "Inter", sans-serif' : '600 11px "Inter", sans-serif';
+        const tw = ctx.measureText(label).width;
+        const lx = x0 + 8;
+        const ly = y0 + (compact ? 15 : 21);
+
+        ctx.fillStyle = 'rgba(248, 250, 252, 0.92)';
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(lx - 4, ly - 9, tw + 8, 18, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#334155';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, lx, ly);
+      }
+
+      // 4. Optional J2 = Earth crossover contour (dashed dark amber with white halo)
+      if (state.showCrossover) {
+        ctx.beginPath();
+        const cSteps = 140;
+        let started = false;
+        let labelPt = null;
+        for (let i = 0; i <= cSteps; i++) {
+          const e = eMin + (i / cSteps) * (eMax - eMin);
+          const aCross = crossoverSemiMajorAxis(e);
+          if (aCross * (1 - e) <= CONSTANTS.R_M) continue;
+          if (aCross < CONSTANTS.A_MIN || aCross > state.maxA) continue;
+
+          const px = x0 + aToNormX(aCross) * pw;
+          const py = y0 + (1 - (e - eMin) / (eMax - eMin)) * ph;
+          if (!started) {
+            ctx.moveTo(px, py);
+            started = true;
+          } else {
+            ctx.lineTo(px, py);
+          }
+          if (!labelPt && e >= 0.16) labelPt = { x: px, y: py };
+        }
+        if (started) {
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+          ctx.lineWidth = compact ? 2.8 : 4;
+          ctx.setLineDash([]);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#b45309';
+          ctx.lineWidth = compact ? 1.5 : 2;
+          ctx.setLineDash([6, 4]);
+          ctx.stroke();
+
+          if (showInlineLabels && labelPt) {
+            ctx.setLineDash([]);
+            const text = '|Ω̇_J2| = |Ω̇_Earth|';
+            ctx.font = '600 10.5px "JetBrains Mono", monospace';
+            const tw = ctx.measureText(text).width;
+            const bx = Math.min(x0 + pw - tw - 10, labelPt.x + 10);
+            const by = Math.max(y0 + 18, labelPt.y);
+
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.93)';
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.roundRect(bx - 5, by - 9, tw + 10, 18, 4);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#92400e';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, bx, by);
+          }
+        }
+      }
+
+      // 5. Optional Hill sphere apoapsis boundary (r_a = a(1 + e) = R_H)
+      if (state.showHillApo && state.maxA * (1 + eMax) > CONSTANTS.R_H) {
+        const aStart = CONSTANTS.R_H / (1 + eMax);
+        const aEnd = Math.min(state.maxA, CONSTANTS.R_H);
+        ctx.beginPath();
+        const hSteps = 100;
+        let started = false;
+        let midPt = null;
+        for (let i = 0; i <= hSteps; i++) {
+          const a = aStart + (i / hSteps) * (aEnd - aStart);
+          const e = CONSTANTS.R_H / a - 1;
+          if (e < eMin || e > eMax) continue;
+          if (a * (1 - e) <= CONSTANTS.R_M) continue;
+
+          const px = x0 + aToNormX(a) * pw;
+          const py = y0 + (1 - (e - eMin) / (eMax - eMin)) * ph;
+          if (!started) {
+            ctx.moveTo(px, py);
+            started = true;
+          } else {
+            ctx.lineTo(px, py);
+          }
+          if (i === Math.floor(hSteps * 0.45)) midPt = { x: px, y: py };
+        }
+        if (started) {
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+          ctx.lineWidth = compact ? 2.8 : 4;
+          ctx.setLineDash([]);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#dc2626';
+          ctx.lineWidth = compact ? 1.5 : 2;
+          ctx.setLineDash([7, 4]);
+          ctx.stroke();
+
+          if (showInlineLabels && midPt) {
+            ctx.setLineDash([]);
+            const text = 'r_a = R_H';
+            ctx.font = '600 10.5px "JetBrains Mono", monospace';
+            const tw = ctx.measureText(text).width;
+            const bx = Math.min(x0 + pw - tw - 10, Math.max(x0 + 10, midPt.x - tw - 12));
+            const by = Math.max(y0 + 18, midPt.y + 4);
+
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.93)';
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.roundRect(bx - 5, by - 9, tw + 10, 18, 4);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#b91c1c';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, bx, by);
+          }
+        }
+      }
+
+      // 6. Graceful Polar Orbit (i = 90°) callout pill
+      if (safeCosDeg(incDeg) === 0) {
+        const msg = 'Polar Orbit (i = 90°): cos(90°) = 0  ⇒  Ω̇ = 0 everywhere';
+        ctx.font = compact ? '600 10px "Inter", sans-serif' : '600 12px "Inter", sans-serif';
+        const tw = ctx.measureText(msg).width;
+        const cx = x0 + pw * 0.55;
+        const cy = y0 + ph * 0.55;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.roundRect(cx - tw / 2 - 10, cy - 13, tw + 20, 26, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#1e293b';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(msg, cx, cy);
+      }
+
+      ctx.restore();
+
+      // 7. Crisp dark-slate plot border
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1.25;
+      ctx.strokeRect(x0 + 0.5, y0 + 0.5, pw - 1, ph - 1);
+
+      // 8. Axes, Ticks & Labels
+      ctx.fillStyle = '#334155';
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1;
+      ctx.font = compact ? '10px "JetBrains Mono", monospace' : '11px "JetBrains Mono", monospace';
+
+      const xTicks = getXTicks();
+      const minPxGap = compact ? 36 : 52;
+      let lastLabelX = -1e9;
+      ctx.textBaseline = 'top';
+
+      for (const aVal of xTicks) {
+        const u = aToNormX(aVal);
+        if (u < -0.005 || u > 1.005) continue;
+        const px = x0 + Math.max(0, Math.min(1, u)) * pw;
+
+        ctx.beginPath();
+        ctx.moveTo(px, y0 + ph);
+        ctx.lineTo(px, y0 + ph + 4.5);
+        ctx.stroke();
+
+        if (px - lastLabelX >= minPxGap) {
+          const label = formatTickA(aVal, compact);
+          ctx.textAlign = px > x0 + pw - 18 ? 'right' : 'center';
+          ctx.fillText(label, px, y0 + ph + 7);
+          lastLabelX = px;
+        }
+      }
+
+      const yTicks = [0.0, 0.2, 0.4, 0.6, 0.8];
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      for (const eVal of yTicks) {
+        const py = y0 + (1 - (eVal - eMin) / (eMax - eMin)) * ph;
+        ctx.beginPath();
+        ctx.moveTo(x0 - 4.5, py);
+        ctx.lineTo(x0, py);
+        ctx.stroke();
+        ctx.fillText(eVal.toFixed(1), x0 - 7, py);
+      }
+
+      // Axis Titles
+      ctx.fillStyle = '#0f172a';
+      ctx.font = compact ? '600 10.5px "Inter", sans-serif' : '600 12.5px "Inter", sans-serif';
+
+      if (showXTitle) {
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        const xTitle = state.xScale === 'log'
+          ? 'Semi-major axis, a [km] (log scale)'
+          : 'Semi-major axis, a [km]';
+        ctx.fillText(xTitle, x0 + pw / 2, y0 + ph + (compact ? 23 : 27));
+      }
+
+      if (showYTitle) {
+        ctx.save();
+        ctx.translate(x0 - (compact ? 34 : 44), y0 + ph / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Eccentricity, e', 0, 0);
+        ctx.restore();
+      }
+    }
+
+    /**
+     * Draws a crisp, publication-grade vertical colorbar scale indicator with
+     * smooth color gradient, border, 5-7 formatted ticks, and rotated unit label.
+     */
+    function drawVerticalColorbar(ctx, cx, cy, cw, ch, opts = {}) {
+      const isLog = state.scaleMode === 'log';
+      const lut = isLog ? LUT_LOG : LUT_LINEAR;
+      const tickCount = opts.tickCount || 6;
+      const rotatedLabel = opts.rotatedLabel !== false;
+      const fontSize = opts.fontSize || 10.5;
+
+      // Gradient fill
+      for (let y = 0; y < ch; y++) {
+        const t = 1 - y / Math.max(1, ch - 1);
+        const idx = Math.max(0, Math.min(255, Math.round(t * 255))) * 3;
+        ctx.fillStyle = `rgb(${lut[idx]}, ${lut[idx + 1]}, ${lut[idx + 2]})`;
+        ctx.fillRect(cx, cy + y, cw, 1.5);
+      }
+
+      // Crisp border
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1.1;
+      ctx.strokeRect(cx + 0.5, cy + 0.5, cw - 1, ch - 1);
+
+      // Ticks & formatted numeric labels
+      ctx.fillStyle = '#334155';
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1;
+      ctx.font = `${fontSize}px "JetBrains Mono", monospace`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+
+      let maxTickTextW = 0;
+      for (let i = 0; i < tickCount; i++) {
+        const frac = i / (tickCount - 1);
+        const ty = cy + frac * ch;
+        const t = 1 - frac;
+
+        let label;
+        if (isLog) {
+          const logVal = state.scaleBounds.logMin + t * (state.scaleBounds.logMax - state.scaleBounds.logMin);
+          label = `10^${logVal.toFixed(1)}`;
+        } else {
+          const linVal = (t * 2 - 1) * state.scaleBounds.linearMax;
+          label = (linVal > 1e-18 ? '+' : '') + formatOmega(linVal, true);
+        }
+
+        maxTickTextW = Math.max(maxTickTextW, ctx.measureText(label).width);
+
+        ctx.beginPath();
+        ctx.moveTo(cx + cw, ty);
+        ctx.lineTo(cx + cw + 4.5, ty);
+        ctx.stroke();
+        ctx.fillText(label, cx + cw + 7.5, ty);
+      }
+
+      // Rotated colorbar unit label
+      const unitLabel = isLog
+        ? `Log₁₀ |Ω̇| [${state.unit}]`
+        : `Ω̇ [${state.unit}]`;
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = `600 ${fontSize + 1}px "Inter", sans-serif`;
+
+      if (rotatedLabel) {
+        ctx.save();
+        ctx.translate(cx + cw + 14 + maxTickTextW + 10, cy + ch / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(unitLabel, 0, 0);
+        ctx.restore();
+      } else {
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(unitLabel, cx - 2, cy - 6);
+      }
+    }
+
+    // =========================================================================
+    // 6. INTERACTIVE ON-SCREEN HEATMAP VIEW CLASS
+    // =========================================================================
+    class HeatmapView {
+      constructor(canvas, options) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d');
+        this.incDeg = options.incDeg;
+        this.isPrimary = Boolean(options.isPrimary);
+        this.showColorbar = Boolean(options.showColorbar);
+        this.hoverPoint = null;
+        this.plotRect = { x: 0, y: 0, w: 0, h: 0 };
+
+        this._bindEvents();
+      }
+
+      setInclination(incDeg) {
+        this.incDeg = incDeg;
+        this.render();
+      }
+
+      _bindEvents() {
+        const handleMove = (clientX, clientY) => {
+          const rect = this.canvas.getBoundingClientRect();
+          const x = clientX - rect.left;
+          const y = clientY - rect.top;
+          const pr = this.plotRect;
+
+          if (x >= pr.x && x <= pr.x + pr.w && y >= pr.y && y <= pr.y + pr.h) {
+            const u = (x - pr.x) / pr.w;
+            const v = 1 - (y - pr.y) / pr.h;
+            const a = normXToA(u);
+            const e = CONSTANTS.E_MIN + v * (CONSTANTS.E_MAX - CONSTANTS.E_MIN);
+            this.hoverPoint = { a, e, px: x, py: y };
+            this.render();
+            showTooltip(clientX, clientY, this.incDeg, a, e);
+          } else {
+            if (this.hoverPoint) {
+              this.hoverPoint = null;
+              this.render();
+            }
+            hideTooltip();
+          }
+        };
+
+        this.canvas.addEventListener('mousemove', (ev) => handleMove(ev.clientX, ev.clientY));
+        this.canvas.addEventListener('mouseleave', () => {
+          if (this.hoverPoint) {
+            this.hoverPoint = null;
+            this.render();
+          }
+          hideTooltip();
+        });
+
+        this.canvas.addEventListener('touchstart', (ev) => {
+          if (ev.touches.length > 0) handleMove(ev.touches[0].clientX, ev.touches[0].clientY);
+        }, { passive: true });
+
+        this.canvas.addEventListener('touchmove', (ev) => {
+          if (ev.touches.length > 0) handleMove(ev.touches[0].clientX, ev.touches[0].clientY);
+        }, { passive: true });
+
+        this.canvas.addEventListener('touchend', () => {
+          if (this.hoverPoint) {
+            this.hoverPoint = null;
+            this.render();
+          }
+          hideTooltip();
+        });
+      }
+
+      render() {
+        const rect = this.canvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = rect.width;
+        const h = rect.height;
+
+        if (this.canvas.width !== Math.round(w * dpr) || this.canvas.height !== Math.round(h * dpr)) {
+          this.canvas.width = Math.round(w * dpr);
+          this.canvas.height = Math.round(h * dpr);
+        }
+
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+
+        const compact = !this.isPrimary && !this.showColorbar;
+        const padLeft = compact ? 46 : 60;
+        const padBottom = compact ? 38 : 48;
+        const padTop = compact ? 14 : 20;
+        const padRight = this.showColorbar ? (w < 500 ? 84 : 114) : 16;
+
+        const plotW = Math.max(40, w - padLeft - padRight);
+        const plotH = Math.max(40, h - padTop - padBottom);
+        this.plotRect = { x: padLeft, y: padTop, w: plotW, h: plotH };
+
+        drawPlotCore(ctx, this.incDeg, padLeft, padTop, plotW, plotH, {
+          compact,
+          showInlineLabels: this.isPrimary || this.showColorbar
+        });
+
+        if (this.showColorbar) {
+          drawVerticalColorbar(ctx, padLeft + plotW + 16, padTop, 16, plotH, {
+            tickCount: 6,
+            rotatedLabel: w >= 500,
+            fontSize: 10
+          });
+        }
+
+        if (this.hoverPoint) {
+          this._drawCrosshair(ctx, padLeft, padTop, plotW, plotH);
+        }
+
+        ctx.restore();
+      }
+
+      _drawCrosshair(ctx, x0, y0, pw, ph) {
+        const { px, py } = this.hoverPoint;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x0, y0, pw, ph);
+        ctx.clip();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(px, y0);
+        ctx.lineTo(px, y0 + ph);
+        ctx.moveTo(x0, py);
+        ctx.lineTo(x0 + pw, py);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#0284c7';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.restore();
+      }
+    }
+
+    // =========================================================================
+    // 7. HIGH-RESOLUTION PUBLICATION PNG EXPORT ENGINE (1x / 2x HD / 3x Print)
+    // =========================================================================
+    function drawExportLegendStrip(ctx, centerX, yPos) {
+      const items = [
+        { type: 'hatch', label: 'Impact Region (r_p ≤ R_M)' }
+      ];
+      if (state.showCrossover) {
+        items.push({ type: 'dash', color: '#b45309', label: '|Ω̇_J2| = |Ω̇_Earth| crossover' });
+      }
+      if (state.showHillApo && state.maxA * (1 + CONSTANTS.E_MAX) > CONSTANTS.R_H) {
+        items.push({ type: 'dash', color: '#dc2626', label: 'Apoapsis Hill boundary (r_a = R_H)' });
+      }
+
+      ctx.save();
+      ctx.font = '500 12px "Inter", sans-serif';
+      const gap = 28;
+      const swatchW = 24;
+      const swatchGap = 8;
+
+      const widths = items.map((it) => swatchW + swatchGap + ctx.measureText(it.label).width);
+      const totalW = widths.reduce((a, b) => a + b, 0) + gap * (items.length - 1);
+      let cursorX = centerX - totalW / 2;
+
+      items.forEach((it, idx) => {
+        if (it.type === 'hatch') {
+          ctx.fillStyle = '#f1f5f9';
+          ctx.fillRect(cursorX, yPos - 6, swatchW, 12);
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(cursorX, yPos - 6, swatchW, 12);
+          ctx.clip();
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 1.25;
+          for (let d = -12; d < swatchW + 12; d += 5) {
+            ctx.beginPath();
+            ctx.moveTo(cursorX + d, yPos + 6);
+            ctx.lineTo(cursorX + d + 12, yPos - 6);
+            ctx.stroke();
+          }
+          ctx.restore();
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(cursorX + 0.5, yPos - 5.5, swatchW - 1, 11);
+        } else {
+          ctx.strokeStyle = it.color;
+          ctx.lineWidth = 2.2;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.moveTo(cursorX, yPos);
+          ctx.lineTo(cursorX + swatchW, yPos);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        ctx.fillStyle = '#334155';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(it.label, cursorX + swatchW + swatchGap, yPos);
+
+        cursorX += widths[idx] + gap;
+      });
+
+      ctx.restore();
+    }
+
+    function getExportSubtitleText() {
+      const aMaxLabel = state.maxAMode === 'hill80'
+        ? `0.80 R_H (${Math.round(state.maxA).toLocaleString()} km)`
+        : `${Math.round(state.maxA).toLocaleString()} km`;
+      const scaleLabel = state.scaleMode === 'log'
+        ? `Log₁₀ |Ω̇| [${state.unit}] (Viridis)`
+        : `Linear ± Ω̇ [${state.unit}] (RdBu)`;
+      const xLabel = state.xScale === 'log' ? 'Log a' : 'Linear a';
+      return `Lunar J₂ + Earth 3rd-Body Gravity   |   a_max = ${aMaxLabel}   |   Scale: ${scaleLabel}   |   X-Axis: ${xLabel}`;
+    }
+
+    function getMaxAFilenameSlug() {
+      if (state.maxAMode === 'hill80') return '0.8RH';
+      return `${Math.round(state.maxA / 1000)}k`;
+    }
+
+    function triggerCanvasDownload(canvas, filename) {
+      const finishToast = () => showExportToast(`${filename} (${canvas.width}×${canvas.height} px)`);
+
+      if (canvas.toBlob) {
+        canvas.toBlob((blob) => {
+          if (!blob) return;
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+          finishToast();
+        }, 'image/png');
+      } else {
+        const a = document.createElement('a');
+        a.href = canvas.toDataURL('image/png');
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        finishToast();
+      }
+    }
+
+    /**
+     * Exports a single inclination heatmap as a high-resolution publication-grade PNG
+     * complete with pure white background, axes, overlays, optional title/legend,
+     * AND a dedicated vertical colorbar scale indicator.
+     */
+    function exportSingleHeatmapPNG(inclinationDeg) {
+      const scale = state.exportScale;
+      const includeMeta = state.exportIncludeMeta;
+
+      const W = 1120;
+      const H = includeMeta ? 760 : 650;
+
+      const expCanvas = document.createElement('canvas');
+      expCanvas.width = W * scale;
+      expCanvas.height = H * scale;
+      const ctx = expCanvas.getContext('2d');
+      ctx.scale(scale, scale);
+
+      // Pure white publication background
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, H);
+
+      const padLeft = 86;
+      const padRight = 152;
+      const padTop = includeMeta ? 94 : 34;
+      const padBottom = includeMeta ? 98 : 66;
+
+      const plotW = W - padLeft - padRight;
+      const plotH = H - padTop - padBottom;
+
+      // Optional Title & Parameter Subtitle
+      if (includeMeta) {
+        const incStr = formatDeg(inclinationDeg);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '700 22px "Inter", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(`Lunar Orbit Nodal Precession Rate Ω̇  (i = ${incStr}°)`, W / 2, 24);
+
+        ctx.fillStyle = '#475569';
+        ctx.font = '500 12.5px "Inter", sans-serif';
+        ctx.fillText(getExportSubtitleText(), W / 2, 56);
+      }
+
+      // Main Plot Area
+      drawPlotCore(ctx, inclinationDeg, padLeft, padTop, plotW, plotH, {
+        compact: false,
+        showInlineLabels: true,
+        showXTitle: true,
+        showYTitle: true
+      });
+
+      // Dedicated Vertical Colorbar Scale Indicator
+      drawVerticalColorbar(ctx, padLeft + plotW + 24, padTop, 22, plotH, {
+        tickCount: 7,
+        rotatedLabel: true,
+        fontSize: 11.5
+      });
+
+      // Optional Bottom Legend Strip
+      if (includeMeta) {
+        drawExportLegendStrip(ctx, padLeft + plotW / 2, H - 30);
+      }
+
+      const incSlug = formatDeg(inclinationDeg).replace('.', 'p');
+      const filename = `lunar_omega_dot_i${incSlug}deg_${getMaxAFilenameSlug()}_${scale}x.png`;
+      triggerCanvasDownload(expCanvas, filename);
+    }
+
+    /**
+     * Exports the entire 6-panel Multi-Inclination Comparison Grid + unified vertical
+     * colorbar scale indicator + title/subtitle + legend as a single publication PNG.
+     */
+    function exportGridPNG() {
+      const scale = state.exportScale;
+      const includeMeta = state.exportIncludeMeta;
+
+      const W = 1660;
+      const H = includeMeta ? 1050 : 940;
+
+      const expCanvas = document.createElement('canvas');
+      expCanvas.width = W * scale;
+      expCanvas.height = H * scale;
+      const ctx = expCanvas.getContext('2d');
+      ctx.scale(scale, scale);
+
+      // Pure white background
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, H);
+
+      const marginLeft = 74;
+      const marginRight = 158;
+      const marginTop = includeMeta ? 98 : 34;
+      const marginBottom = includeMeta ? 90 : 54;
+
+      if (includeMeta) {
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '700 24px "Inter", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText('Lunar Orbit Nodal Precession Rate Ω̇ — Multi-Inclination Comparison', W / 2, 24);
+
+        ctx.fillStyle = '#475569';
+        ctx.font = '500 13px "Inter", sans-serif';
+        ctx.fillText(getExportSubtitleText(), W / 2, 58);
+      }
+
+      const cols = 3;
+      const rows = 2;
+      const colGap = 58;
+      const rowGap = 76;
+
+      const gridW = W - marginLeft - marginRight;
+      const gridH = H - marginTop - marginBottom;
+      const cellW = (gridW - colGap * (cols - 1)) / cols;
+      const cellH = (gridH - rowGap * (rows - 1)) / rows;
+
+      state.gridInclinations.forEach((item, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const px = marginLeft + col * (cellW + colGap);
+        const py = marginTop + row * (cellH + rowGap) + 18;
+        const ph = cellH - 18;
+
+        // Subplot Title
+        const cosI = safeCosDeg(item.deg);
+        const dirTag = cosI > 0 ? 'Ω̇ < 0' : (cosI < 0 ? 'Ω̇ > 0' : 'Ω̇ = 0');
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '700 13.5px "Inter", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(`i = ${item.deg}°  (${item.label})`, px, py - 6);
+
+        ctx.fillStyle = cosI >= 0 ? '#0369a1' : '#be123c';
+        ctx.font = '600 11.5px "JetBrains Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(dirTag, px + cellW, py - 6);
+
+        drawPlotCore(ctx, item.deg, px, py, cellW, ph, {
+          compact: true,
+          showInlineLabels: false,
+          showXTitle: row === rows - 1,
+          showYTitle: col === 0
+        });
+      });
+
+      // Unified Vertical Colorbar Scale Indicator spanning the 2-row height
+      const cbTop = marginTop + 18;
+      const cbHeight = gridH - 18;
+      drawVerticalColorbar(ctx, marginLeft + gridW + 26, cbTop, 24, cbHeight, {
+        tickCount: 7,
+        rotatedLabel: true,
+        fontSize: 12
+      });
+
+      if (includeMeta) {
+        drawExportLegendStrip(ctx, marginLeft + gridW / 2, H - 28);
+      }
+
+      const filename = `lunar_omega_dot_grid_${getMaxAFilenameSlug()}_${scale}x.png`;
+      triggerCanvasDownload(expCanvas, filename);
+    }
+
+    // Toast notification timer
+    let toastTimer = null;
+    function showExportToast(detailText) {
+      const toast = document.getElementById('export-toast');
+      document.getElementById('toast-detail').textContent = detailText;
+      toast.classList.remove('toast-hidden');
+      toast.classList.add('toast-visible');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('toast-visible');
+        toast.classList.add('toast-hidden');
+      }, 3600);
+    }
+
+    // =========================================================================
+    // 8. SHARED HORIZONTAL COLORBAR FOR ON-SCREEN COMPARISON GRID
+    // =========================================================================
+    function renderSharedColorbar() {
+      const canvas = document.getElementById('shared-colorbar-canvas');
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0) return;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const isLog = state.scaleMode === 'log';
+      const lut = isLog ? LUT_LOG : LUT_LINEAR;
+
+      for (let x = 0; x < rect.width; x++) {
+        const t = x / Math.max(1, rect.width - 1);
+        const idx = Math.max(0, Math.min(255, Math.round(t * 255))) * 3;
+        ctx.fillStyle = `rgb(${lut[idx]}, ${lut[idx + 1]}, ${lut[idx + 2]})`;
+        ctx.fillRect(x, 0, 1.5, rect.height);
+      }
+
+      document.getElementById('shared-cb-title').textContent = isLog
+        ? `Scale: log₁₀(|Ω̇|) [${state.unit}]`
+        : `Scale: Ω̇ [${state.unit}]`;
+      document.getElementById('shared-cb-mode').textContent = isLog ? 'Viridis (Log)' : 'RdBu (±)';
+
+      const ticksEl = document.getElementById('shared-cb-ticks');
+      const tickFracs = [0, 0.25, 0.5, 0.75, 1];
+      ticksEl.innerHTML = tickFracs.map((t) => {
+        if (isLog) {
+          const v = state.scaleBounds.logMin + t * (state.scaleBounds.logMax - state.scaleBounds.logMin);
+          return `<span>10<sup>${v.toFixed(1)}</sup></span>`;
+        } else {
+          const v = (t * 2 - 1) * state.scaleBounds.linearMax;
+          const sign = v > 1e-18 ? '+' : '';
+          return `<span>${sign}${formatOmega(v, true)}</span>`;
+        }
+      }).join('');
+    }
+
+    // =========================================================================
+    // 9. LIGHT-THEMED FLOATING HOVER TOOLTIP
+    // =========================================================================
+    const tooltipEl = document.getElementById('tooltip');
+    const ttTitle = document.getElementById('tt-title');
+    const ttStatus = document.getElementById('tt-status');
+    const ttBody = document.getElementById('tt-body');
+
+    function showTooltip(clientX, clientY, incDeg, a, e) {
+      const rp = a * (1 - e);
+      const hp = rp - CONSTANTS.R_M;
+      const ra = a * (1 + e);
+      const aPctHill = (a / CONSTANTS.R_H) * 100;
+      const isImpact = rp <= CONSTANTS.R_M;
+      const exceedsHill = ra > CONSTANTS.R_H;
+
+      ttTitle.textContent = `i = ${formatDeg(incDeg)}°`;
+
+      if (isImpact) {
+        ttStatus.textContent = 'Impact';
+        ttStatus.className = 'px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200';
+        ttBody.innerHTML = `
+          <div class="flex justify-between"><span class="text-slate-500">a:</span><span class="text-slate-900 font-semibold">${a.toFixed(0)} km (${aPctHill.toFixed(1)}% R<sub>H</sub>)</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">e:</span><span class="text-slate-900">${e.toFixed(3)}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">r<sub>p</sub>:</span><span class="text-rose-700 font-semibold">${rp.toFixed(1)} km ≤ R<sub>M</sub></span></div>
+          <div class="text-[11px] font-sans text-slate-600 pt-1.5 border-t border-slate-100">Periapsis intersects the lunar surface.</div>
+        `;
+      } else {
+        const res = computeOmegaDot(a, e, incDeg);
+        const j2Disp = toDisplayUnit(res.j2);
+        const earthDisp = toDisplayUnit(res.earth);
+        const totDisp = toDisplayUnit(res.total);
+
+        // Compute dominance using i=0° reference magnitudes so i=90° still displays physical J2 vs Earth ratio
+        const ref0 = computeOmegaDot(a, e, 0);
+        const absJ2 = Math.abs(ref0.j2);
+        const absEarth = Math.abs(ref0.earth);
+        const sumAbs = absJ2 + absEarth;
+        const pctJ2 = sumAbs > 0 ? (absJ2 / sumAbs) * 100 : 50;
+        const pctEarth = 100 - pctJ2;
+
+        const dirLabel = Math.abs(totDisp) < 1e-18 ? 'Polar (0)' : (totDisp < 0 ? 'Westward' : 'Eastward');
+        const dirClass = Math.abs(totDisp) < 1e-18
+          ? 'bg-slate-100 text-slate-700 border border-slate-200'
+          : (totDisp < 0 ? 'bg-sky-50 text-sky-700 border border-sky-200' : 'bg-rose-50 text-rose-700 border border-rose-200');
+
+        ttStatus.textContent = dirLabel;
+        ttStatus.className = `px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider ${dirClass}`;
+
+        const domText = pctJ2 >= pctEarth
+          ? `<span class="text-indigo-700 font-semibold">J₂ ${pctJ2.toFixed(1)}%</span> · Earth ${pctEarth.toFixed(1)}%`
+          : `<span class="text-amber-700 font-semibold">Earth ${pctEarth.toFixed(1)}%</span> · J₂ ${pctJ2.toFixed(1)}%`;
+
+        const raNote = exceedsHill
+          ? `<span class="text-rose-600 font-semibold">${ra.toFixed(0)} km (&gt; R<sub>H</sub>)</span>`
+          : `<span class="text-slate-800">${ra.toFixed(0)} km</span>`;
+
+        ttBody.innerHTML = `
+          <div class="flex justify-between"><span class="text-slate-500">a:</span><span class="text-slate-900 font-semibold">${a.toFixed(0)} km (${aPctHill.toFixed(1)}% R<sub>H</sub>)</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">e / h<sub>p</sub>:</span><span class="text-slate-800">${e.toFixed(3)} / ${hp.toFixed(0)} km</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">r<sub>a</sub> (apo):</span>${raNote}</div>
+          <div class="border-t border-slate-100 my-1.5"></div>
+          <div class="flex justify-between"><span class="text-indigo-700">Ω̇<sub>J2</sub>:</span><span class="text-slate-800">${formatSignedOmega(j2Disp)}</span></div>
+          <div class="flex justify-between"><span class="text-amber-700">Ω̇<sub>Earth</sub>:</span><span class="text-slate-800">${formatSignedOmega(earthDisp)}</span></div>
+          <div class="flex justify-between font-semibold text-xs pt-0.5">
+            <span class="text-sky-700">Ω̇<sub>total</sub>:</span>
+            <span class="text-slate-950">${formatSignedOmega(totDisp)} <span class="text-[10px] font-normal text-slate-500">${state.unit}</span></span>
+          </div>
+          <div class="flex justify-between text-[11px]">
+            <span class="text-slate-500">Period T<sub>Ω</sub>:</span>
+            <span class="text-slate-800 font-semibold">${formatPeriod(res.total)}</span>
+          </div>
+          <div class="pt-1.5 border-t border-slate-100 space-y-1">
+            <div class="text-[10px] font-sans text-slate-600 flex justify-between">
+              <span>Dominance:</span>
+              <span>${domText}</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden flex border border-slate-200/60">
+              <div class="bg-indigo-600 h-full" style="width:${pctJ2.toFixed(1)}%"></div>
+              <div class="bg-amber-500 h-full" style="width:${pctEarth.toFixed(1)}%"></div>
+            </div>
+          </div>
+        `;
+      }
+
+      tooltipEl.classList.remove('hidden');
+
+      const pad = 16;
+      const tw = tooltipEl.offsetWidth || 288;
+      const th = tooltipEl.offsetHeight || 230;
+      let left = clientX + pad;
+      let top = clientY + pad;
+
+      if (left + tw > window.innerWidth - 10) left = clientX - tw - pad;
+      if (top + th > window.innerHeight - 10) top = clientY - th - pad;
+
+      tooltipEl.style.left = `${Math.max(8, left)}px`;
+      tooltipEl.style.top = `${Math.max(8, top)}px`;
+    }
+
+    function hideTooltip() {
+      tooltipEl.classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 10. INITIALIZATION & UI EVENT WIRING
+    // =========================================================================
+    let primaryView;
+    let customView;
+    const gridViews = [];
+
+    function populateHeaderConstants() {
+      document.getElementById('const-rh').textContent = `${Math.round(CONSTANTS.R_H).toLocaleString()} km`;
+      document.getElementById('const-amax').textContent = `${Math.round(CONSTANTS.A_MAX_HILL80).toLocaleString()} km`;
+    }
+
+    function updatePrimaryRangeBadge() {
+      const aMinStr = Math.round(CONSTANTS.A_MIN).toLocaleString();
+      const aMaxStr = Math.round(state.maxA).toLocaleString();
+      document.getElementById('primary-amax-badge').textContent = `a ∈ [${aMinStr}, ${aMaxStr}] km`;
+    }
+
+    function updateCustomReadout() {
+      const deg = state.customInc;
+      const c = safeCosDeg(deg);
+      const cStr = c === 0 ? '0.0000' : `${c > 0 ? '+' : ''}${c.toFixed(4)}`;
+      document.getElementById('custom-cos-readout').textContent = cStr;
+
+      const dirEl = document.getElementById('custom-dir-readout');
+      if (c === 0) {
+        dirEl.textContent = 'None (Polar, Ω̇ = 0)';
+        dirEl.className = 'font-sans font-semibold text-slate-600';
+      } else if (c > 0) {
+        dirEl.textContent = 'Westward (Ω̇ < 0)';
+        dirEl.className = 'font-sans font-semibold text-sky-700';
+      } else {
+        dirEl.textContent = 'Eastward (Ω̇ > 0)';
+        dirEl.className = 'font-sans font-semibold text-rose-700';
+      }
+
+      const sample = computeOmegaDot(10000, 0, deg);
+      const disp = toDisplayUnit(sample.total);
+      document.getElementById('custom-sample-readout').textContent = `${formatSignedOmega(disp)} ${state.unit}`;
+    }
+
+    function buildComparisonGridDOM() {
+      const container = document.getElementById('comparison-grid');
+      container.innerHTML = '';
+
+      state.gridInclinations.forEach((item, idx) => {
+        const cosI = safeCosDeg(item.deg);
+        const signBadge = cosI > 0
+          ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 font-semibold">Ω̇ &lt; 0</span>`
+          : `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-semibold">Ω̇ &gt; 0</span>`;
+
+        const card = document.createElement('div');
+        card.className = 'bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm flex flex-col gap-2.5 hover:border-slate-300 transition-colors';
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-bold text-slate-900 font-mono">i = ${item.deg}°</h3>
+                ${signBadge}
+              </div>
+              <div class="text-[11px] text-slate-500 truncate">${item.label}</div>
+            </div>
+            <button type="button" data-export-inc="${item.deg}" title="Export i = ${item.deg}° with full colorbar" class="grid-export-btn inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-900 hover:text-white border border-slate-200 text-slate-700 text-[11px] font-semibold transition-colors shrink-0">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+              PNG
+            </button>
+          </div>
+          <div class="relative w-full h-[240px] sm:h-[260px] bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <canvas id="grid-canvas-${idx}" class="heatmap-canvas"></canvas>
+          </div>
+        `;
+        container.appendChild(card);
+
+        card.querySelector('.grid-export-btn').addEventListener('click', () => {
+          exportSingleHeatmapPNG(item.deg);
+        });
+
+        const canvas = card.querySelector(`#grid-canvas-${idx}`);
+        gridViews.push(new HeatmapView(canvas, {
+          incDeg: item.deg,
+          isPrimary: false,
+          showColorbar: false
+        }));
+      });
+    }
+
+    function renderAll() {
+      updateBaseFieldAndBounds();
+      updatePrimaryRangeBadge();
+      updateCustomReadout();
+      renderSharedColorbar();
+      primaryView.render();
+      customView.render();
+      gridViews.forEach((v) => v.render());
+    }
+
+    function setToggleStyle(btn, active, compactText = false) {
+      const sz = compactText ? 'px-1.5 py-1.5 text-[11px]' : 'px-2 py-1.5 text-xs';
+      btn.className = active
+        ? `${sz} font-semibold rounded-lg transition-all bg-white text-slate-900 shadow-sm border border-slate-200/80`
+        : `${sz} font-medium rounded-lg transition-all text-slate-600 hover:text-slate-900`;
+    }
+
+    function setupControls() {
+      // Output Units
+      const btnDeg = document.getElementById('btn-unit-deg');
+      const btnRad = document.getElementById('btn-unit-rad');
+      btnDeg.addEventListener('click', () => {
+        if (state.unit !== 'deg/day') {
+          state.unit = 'deg/day';
+          setToggleStyle(btnDeg, true);
+          setToggleStyle(btnRad, false);
+          renderAll();
+        }
+      });
+      btnRad.addEventListener('click', () => {
+        if (state.unit !== 'rad/s') {
+          state.unit = 'rad/s';
+          setToggleStyle(btnDeg, false);
+          setToggleStyle(btnRad, true);
+          renderAll();
+        }
+      });
+
+      // Color Scale
+      const btnLog = document.getElementById('btn-scale-log');
+      const btnLin = document.getElementById('btn-scale-linear');
+      btnLog.addEventListener('click', () => {
+        if (state.scaleMode !== 'log') {
+          state.scaleMode = 'log';
+          setToggleStyle(btnLog, true, true);
+          setToggleStyle(btnLin, false, true);
+          renderAll();
+        }
+      });
+      btnLin.addEventListener('click', () => {
+        if (state.scaleMode !== 'linear') {
+          state.scaleMode = 'linear';
+          setToggleStyle(btnLog, false, true);
+          setToggleStyle(btnLin, true, true);
+          renderAll();
+        }
+      });
+
+      // X-Axis Scale
+      const btnXLin = document.getElementById('btn-x-linear');
+      const btnXLog = document.getElementById('btn-x-log');
+      btnXLin.addEventListener('click', () => {
+        if (state.xScale !== 'linear') {
+          state.xScale = 'linear';
+          setToggleStyle(btnXLin, true);
+          setToggleStyle(btnXLog, false);
+          renderAll();
+        }
+      });
+      btnXLog.addEventListener('click', () => {
+        if (state.xScale !== 'log') {
+          state.xScale = 'log';
+          setToggleStyle(btnXLin, false);
+          setToggleStyle(btnXLog, true);
+          renderAll();
+        }
+      });
+
+      // Max Semi-Major Axis selector
+      const maxaBtns = document.querySelectorAll('.maxa-btn');
+      maxaBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = btn.dataset.maxa;
+          if (state.maxAMode !== mode) {
+            state.maxAMode = mode;
+            state.maxA = mode === 'hill80' ? CONSTANTS.A_MAX_HILL80 : Number(mode);
+            maxaBtns.forEach((b) => {
+              const active = b.dataset.maxa === mode;
+              b.className = active
+                ? 'maxa-btn px-1.5 py-1.5 text-[11px] font-mono font-semibold rounded-lg transition-all bg-sky-600 text-white shadow-sm'
+                : 'maxa-btn px-1.5 py-1.5 text-[11px] font-mono font-medium rounded-lg transition-all text-slate-600 hover:text-slate-900';
+            });
+            renderAll();
+          }
+        });
+      });
+
+      // Export Resolution Selector (1x, 2x HD, 3x Print)
+      const resBtns = document.querySelectorAll('.res-btn');
+      resBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const res = Number(btn.dataset.res);
+          state.exportScale = res;
+          resBtns.forEach((b) => {
+            const active = Number(b.dataset.res) === res;
+            b.className = active
+              ? 'res-btn px-1.5 py-1.5 text-[11px] font-mono font-semibold rounded-lg transition-all bg-slate-900 text-white shadow-sm'
+              : 'res-btn px-1.5 py-1.5 text-[11px] font-mono font-medium rounded-lg transition-all text-slate-600 hover:text-slate-900';
+          });
+        });
+      });
+
+      // Overlays & Export Metadata Checkboxes
+      document.getElementById('toggle-crossover').addEventListener('change', (ev) => {
+        state.showCrossover = ev.target.checked;
+        renderAll();
+      });
+      document.getElementById('toggle-hill-apo').addEventListener('change', (ev) => {
+        state.showHillApo = ev.target.checked;
+        renderAll();
+      });
+      document.getElementById('toggle-export-meta').addEventListener('change', (ev) => {
+        state.exportIncludeMeta = ev.target.checked;
+      });
+
+      // Primary, Grid, and Custom PNG Export Buttons
+      document.getElementById('btn-export-primary').addEventListener('click', () => {
+        exportSingleHeatmapPNG(50);
+      });
+      document.getElementById('btn-export-grid').addEventListener('click', () => {
+        exportGridPNG();
+      });
+      document.getElementById('btn-export-custom').addEventListener('click', () => {
+        exportSingleHeatmapPNG(state.customInc);
+      });
+
+      // Custom Inclination Slider, Numeric Input & Presets
+      const slider = document.getElementById('custom-inc-slider');
+      const numInput = document.getElementById('custom-inc-input');
+
+      const applyCustomInc = (deg) => {
+        const clamped = Math.max(0, Math.min(180, Number.isFinite(deg) ? deg : 0));
+        state.customInc = clamped;
+        slider.value = clamped;
+        numInput.value = formatDeg(clamped);
+        updateCustomReadout();
+        customView.setInclination(clamped);
+      };
+
+      slider.addEventListener('input', (ev) => {
+        applyCustomInc(parseFloat(ev.target.value));
+      });
+
+      numInput.addEventListener('input', (ev) => {
+        const val = parseFloat(ev.target.value);
+        if (Number.isFinite(val)) {
+          const clamped = Math.max(0, Math.min(180, val));
+          state.customInc = clamped;
+          slider.value = clamped;
+          updateCustomReadout();
+          customView.setInclination(clamped);
+        }
+      });
+
+      numInput.addEventListener('blur', () => {
+        applyCustomInc(parseFloat(numInput.value));
+      });
+
+      document.querySelectorAll('.preset-inc-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          applyCustomInc(parseFloat(btn.dataset.preset));
+        });
+      });
+    }
+
+    // Boot application
+    window.addEventListener('DOMContentLoaded', () => {
+      populateHeaderConstants();
+
+      primaryView = new HeatmapView(document.getElementById('primary-canvas'), {
+        incDeg: 50,
+        isPrimary: true,
+        showColorbar: true
+      });
+
+      // Custom Explorer now includes its own dedicated on-screen vertical colorbar scale indicator
+      customView = new HeatmapView(document.getElementById('custom-canvas'), {
+        incDeg: state.customInc,
+        isPrimary: false,
+        showColorbar: true
+      });
+
+      buildComparisonGridDOM();
+      setupControls();
+      renderAll();
+
+      let resizeTimer = null;
+      window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+          renderSharedColorbar();
+          primaryView.render();
+          customView.render();
+          gridViews.forEach((v) => v.render());
+        }, 60);
+      });
+    });
+  </script>
+</body>
+</html>
