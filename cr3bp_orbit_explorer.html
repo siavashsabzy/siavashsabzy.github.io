@@ -1,0 +1,3283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CR3BP Three-Body Periodic Orbit Explorer — JPL &amp; Generalized Multiple Shooting</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+  <style>
+    :root {
+      --bg: #f4f7fa;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #d8e1eb;
+      --border-strong: #bcc8d6;
+      --text: #162334;
+      --text-muted: #526378;
+      --primary: #0f6e8c;
+      --primary-hover: #0b566e;
+      --secondary: #1b3b6f;
+      --accent: #d97706;
+      --danger: #c0392b;
+      --success: #15803d;
+      --success-bg: #dcfce7;
+      --warn-bg: #fef3c7;
+      --danger-bg: #fee2e2;
+      --radius: 10px;
+      --shadow: 0 1px 3px rgba(15, 35, 60, 0.08), 0 4px 14px rgba(15, 35, 60, 0.04);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13.5px;
+      line-height: 1.45;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      min-height: 640px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 18px;
+      background: linear-gradient(90deg, #102542 0%, #0f4c64 100%);
+      color: #f8fafc;
+      border-bottom: 1px solid rgba(255,255,255,0.12);
+      flex-shrink: 0;
+    }
+    .topbar-title {
+      display: flex;
+      flex-direction: column;
+    }
+    .topbar-title h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .topbar-title .badge {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      color: #e0f2fe;
+      letter-spacing: 0.3px;
+    }
+    .topbar-title span.sub {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      margin-top: 2px;
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .top-btn {
+      background: rgba(255, 255, 255, 0.12);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 7px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .top-btn:hover { background: rgba(255, 255, 255, 0.22); }
+
+    /* Workspace layout */
+    .workspace {
+      display: grid;
+      grid-template-columns: 390px 1fr;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 12px 14px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 11px 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 9px;
+    }
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.55px;
+      color: var(--secondary);
+      margin: 0;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: var(--surface-alt);
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 4px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    /* Form elements */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .form-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      margin-bottom: 7px;
+    }
+    .field.full { grid-column: 1 / -1; }
+    .field label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    input[type="text"], input[type="number"], select, textarea {
+      width: 100%;
+      padding: 6px 8px;
+      font-size: 12.5px;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      font-family: var(--sans);
+    }
+    input.mono, textarea.mono {
+      font-family: var(--mono);
+      font-size: 11.5px;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(15, 110, 140, 0.16);
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin: 5px 0;
+      font-size: 12.5px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .check-row input { width: auto; accent-color: var(--primary); }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-decoration: none;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary {
+      background: var(--surface-alt);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+    .btn-secondary:hover { background: #e8eef5; }
+    .btn-sm {
+      padding: 4px 8px;
+      font-size: 11.5px;
+      border-radius: 5px;
+    }
+    .btn-block { width: 100%; }
+    .btn-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .btn-row > .btn { flex: 1; }
+
+    /* Pill chips */
+    .chip-row {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+    .chip {
+      padding: 3px 7px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 5px;
+      background: #eef4f8;
+      color: var(--secondary);
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .chip:hover { background: #dce9f2; border-color: var(--primary); }
+
+    /* Preset list */
+    .preset-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 245px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .preset-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--surface-alt);
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .preset-item:hover {
+      border-color: var(--primary);
+      background: #eff7fa;
+    }
+    .preset-item.selected {
+      border-color: var(--primary);
+      background: #e6f4f8;
+      box-shadow: inset 3px 0 0 var(--primary);
+    }
+    .preset-name {
+      font-weight: 600;
+      font-size: 12.5px;
+      color: var(--text);
+    }
+    .preset-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: var(--mono);
+    }
+
+    /* URL preview & alerts */
+    .url-box {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      word-break: break-all;
+      color: var(--secondary);
+      margin-bottom: 7px;
+    }
+    .status-banner {
+      padding: 8px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      margin-top: 7px;
+      display: none;
+    }
+    .status-banner.info { display: block; background: #e0f2fe; color: #0c4a6e; border: 1px solid #bae6fd; }
+    .status-banner.success { display: block; background: var(--success-bg); color: #14532d; border: 1px solid #bbf7d0; }
+    .status-banner.warn { display: block; background: var(--warn-bg); color: #78350f; border: 1px solid #fde68a; }
+    .status-banner.error { display: block; background: var(--danger-bg); color: #7f1d1d; border: 1px solid #fecaca; }
+
+    /* JPL results box */
+    .jpl-results {
+      margin-top: 9px;
+      padding-top: 9px;
+      border-top: 1px solid var(--border);
+      display: none;
+    }
+    .jpl-results.visible { display: block; }
+
+    /* Active orbits layer list */
+    .layer-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 195px;
+      overflow-y: auto;
+    }
+    .layer-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--surface-alt);
+      cursor: pointer;
+    }
+    .layer-item.active {
+      border-color: var(--primary);
+      background: #e6f4f8;
+    }
+    .layer-swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .layer-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .layer-name {
+      font-weight: 600;
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .layer-sub {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      font-family: var(--mono);
+    }
+    .layer-actions {
+      display: flex;
+      gap: 3px;
+    }
+    .icon-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      border-radius: 5px;
+      width: 24px;
+      height: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .icon-btn:hover { border-color: var(--primary); color: var(--text); }
+    .icon-btn.del:hover { border-color: var(--danger); color: var(--danger); }
+
+    /* Main right pane */
+    .main-pane {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      background: var(--bg);
+    }
+
+    .plot-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .toolbar-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .plot-container {
+      flex: 1;
+      min-height: 360px;
+      position: relative;
+      background: #ffffff;
+    }
+    #plot3d {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Telemetry footer */
+    .telemetry-panel {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 10px 14px;
+      flex-shrink: 0;
+    }
+    .telemetry-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    .telemetry-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .pill.ok { background: var(--success-bg); color: var(--success); }
+    .pill.warn { background: var(--warn-bg); color: #92400e; }
+    .pill.raw { background: #e2e8f0; color: #334155; }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+      gap: 8px;
+    }
+    .metric-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 9px;
+    }
+    .metric-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--text-muted);
+    }
+    .metric-val {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+      margin-top: 2px;
+    }
+    .metric-sub {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+
+    details {
+      margin-top: 7px;
+    }
+    details summary {
+      cursor: pointer;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--primary);
+      user-select: none;
+    }
+    pre.code-block {
+      margin: 6px 0 0;
+      padding: 8px 10px;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 7px;
+      font-family: var(--mono);
+      font-size: 11px;
+      overflow-x: auto;
+      line-height: 1.45;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border-radius: 12px;
+      max-width: 680px;
+      width: 100%;
+      max-height: 85vh;
+      overflow-y: auto;
+      padding: 18px 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    }
+    .modal h2 { margin: 0 0 10px; font-size: 16px; color: var(--secondary); }
+    .modal h3 { margin: 14px 0 6px; font-size: 13px; color: var(--primary); }
+    .modal p, .modal li { font-size: 12.5px; color: var(--text); }
+
+    @media (max-width: 960px) {
+      .workspace {
+        grid-template-columns: 1fr;
+        overflow-y: auto;
+      }
+      .app-shell { height: auto; min-height: 100vh; }
+      .sidebar { border-right: none; border-bottom: 1px solid var(--border); overflow-y: visible; }
+      .plot-container { height: 540px; }
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="topbar-title">
+      <h1>
+        CR3BP Three-Body Periodic Orbit Explorer
+        <span class="badge">Generalized Multiple Shooting</span>
+      </h1>
+      <span class="sub">Client-side Dormand–Prince 5(4) + 42-ODE State/STM Solver · JPL Periodic Orbits API · Rotating Synodic 3D Frame</span>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-showcase" class="top-btn" title="Plot NRHO + L1 Halo + DRO + Butterfly together">Cislunar Showcase</button>
+      <button id="btn-theme" class="top-btn" title="Toggle Light / Space Dark 3D theme">Dark Space 3D</button>
+      <button id="btn-help" class="top-btn">JPL CORS &amp; Solver Guide</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- LEFT SIDEBAR -->
+    <aside class="sidebar">
+      <!-- 1. ORBIT SOURCE -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">1. Orbit Source (JPL / Presets / Custom)</h2>
+        </div>
+
+        <div class="tabs" role="tablist">
+          <button class="tab-btn active" data-tab="tab-jpl">JPL API</button>
+          <button class="tab-btn" data-tab="tab-presets">Verified Presets</button>
+          <button class="tab-btn" data-tab="tab-custom">Custom State</button>
+        </div>
+
+        <!-- TAB A: JPL API -->
+        <div id="tab-jpl" class="tab-pane active">
+          <div class="form-grid">
+            <div class="field">
+              <label for="jpl-sys">Three-Body System (sys)</label>
+              <select id="jpl-sys">
+                <option value="earth-moon" selected>Earth–Moon</option>
+                <option value="sun-earth">Sun–Earth</option>
+                <option value="jupiter-europa">Jupiter–Europa</option>
+                <option value="saturn-titan">Saturn–Titan</option>
+                <option value="mars-phobos">Mars–Phobos</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="jpl-family">Orbit Family (family)</label>
+              <select id="jpl-family">
+                <option value="halo" selected>Halo</option>
+                <option value="lyapunov">Lyapunov</option>
+                <option value="dro">DRO (Distant Retrograde)</option>
+                <option value="dpo">DPO (Distant Prograde)</option>
+                <option value="butterfly">Butterfly</option>
+                <option value="dragonfly">Dragonfly</option>
+                <option value="axial">Axial</option>
+                <option value="vertical">Vertical</option>
+                <option value="resonant">Resonant</option>
+                <option value="lpo">LPO</option>
+                <option value="short">Short Period (L4/L5)</option>
+                <option value="longp">Long Period (L4/L5)</option>
+              </select>
+            </div>
+
+            <div class="field" id="wrap-jpl-libr">
+              <label for="jpl-libr">Libration Point (libr)</label>
+              <select id="jpl-libr">
+                <option value="1">L1</option>
+                <option value="2" selected>L2</option>
+                <option value="3">L3</option>
+              </select>
+            </div>
+            <div class="field" id="wrap-jpl-branch">
+              <label for="jpl-branch">Branch (branch)</label>
+              <select id="jpl-branch">
+                <option value="N">N (Northern)</option>
+                <option value="S" selected>S (Southern)</option>
+              </select>
+            </div>
+            <div class="field" id="wrap-jpl-resbranch" style="display:none;">
+              <label for="jpl-resbranch">Resonance (e.g. 21, 31, 43)</label>
+              <input id="jpl-resbranch" type="text" value="21" />
+            </div>
+          </div>
+
+          <div class="form-grid-3">
+            <div class="field">
+              <label for="jpl-pmin">Period min</label>
+              <input id="jpl-pmin" type="text" placeholder="e.g. 6.4" />
+            </div>
+            <div class="field">
+              <label for="jpl-pmax">Period max</label>
+              <input id="jpl-pmax" type="text" placeholder="e.g. 14" />
+            </div>
+            <div class="field">
+              <label for="jpl-punits">Units</label>
+              <select id="jpl-punits">
+                <option value="d" selected>days (d)</option>
+                <option value="h">hours (h)</option>
+                <option value="s">sec (s)</option>
+                <option value="TU">TU (nd)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="jpl-cmin">Jacobi C min / max</label>
+              <div style="display:flex; gap:4px;">
+                <input id="jpl-cmin" type="text" placeholder="min" />
+                <input id="jpl-cmax" type="text" placeholder="max" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="jpl-smin">Stability s min / max</label>
+              <div style="display:flex; gap:4px;">
+                <input id="jpl-smin" type="text" placeholder="min" />
+                <input id="jpl-smax" type="text" placeholder="max" />
+              </div>
+            </div>
+          </div>
+
+          <div class="url-box" id="jpl-url-preview"></div>
+
+          <div class="btn-row">
+            <button id="btn-fetch-jpl" class="btn btn-primary">Fetch from JPL API</button>
+            <a id="link-open-jpl" class="btn btn-secondary" href="#" target="_blank" rel="noopener noreferrer">Open JSON Tab</a>
+          </div>
+
+          <details id="details-jpl-import">
+            <summary>CORS Proxy URL or Direct JPL JSON Import</summary>
+            <div style="margin-top:7px;">
+              <div class="field">
+                <label for="jpl-proxy">Optional CORS Proxy Prefix (e.g. Cloudflare Worker URL)</label>
+                <input id="jpl-proxy" type="text" class="mono" placeholder="https://your-worker.workers.dev/?url=" />
+              </div>
+              <div class="field">
+                <label for="jpl-json-paste">Paste JPL API JSON response (or load .json file)</label>
+                <textarea id="jpl-json-paste" rows="3" class="mono" placeholder='{"system": {...}, "fields": [...], "data": [...]}'></textarea>
+              </div>
+              <div class="btn-row">
+                <button id="btn-parse-jpl-json" class="btn btn-secondary btn-sm">Load Pasted JSON</button>
+                <label class="btn btn-secondary btn-sm" style="margin:0;">
+                  Upload .json
+                  <input id="jpl-file-input" type="file" accept=".json,application/json" style="display:none;" />
+                </label>
+              </div>
+            </div>
+          </details>
+
+          <div id="jpl-status" class="status-banner"></div>
+
+          <!-- Fetched JPL Catalog Picker -->
+          <div id="jpl-results" class="jpl-results">
+            <div class="field">
+              <label id="jpl-results-label">Catalog Orbit Selection</label>
+              <input id="jpl-orbit-slider" type="range" min="0" max="0" value="0" />
+              <select id="jpl-orbit-select" class="mono"></select>
+            </div>
+            <div class="btn-row">
+              <button id="btn-jpl-add-one" class="btn btn-primary btn-sm">Solve &amp; Plot Selected</button>
+              <button id="btn-jpl-add-sweep" class="btn btn-secondary btn-sm">Plot 5-Orbit Family Sweep</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB B: VERIFIED PRESETS -->
+        <div id="tab-presets" class="tab-pane">
+          <p style="margin:0 0 7px; font-size:11.5px; color:var(--text-muted);">
+            Verified Earth–Moon CR3BP periodic orbits (&mu;<sub>JPL</sub> = 0.01215058560962404, defect &lt; 10<sup>&minus;12</sup>). Click to load into the Multiple Shooting solver or plot immediately.
+          </p>
+          <div id="preset-list" class="preset-list"></div>
+        </div>
+
+        <!-- TAB C: CUSTOM STATE -->
+        <div id="tab-custom" class="tab-pane">
+          <div class="field">
+            <label for="custom-name">Orbit Label</label>
+            <input id="custom-name" type="text" value="Custom CR3BP Orbit" />
+          </div>
+          <div class="form-grid-3">
+            <div class="field"><label for="ic-x">x<sub>0</sub> [LU]</label><input id="ic-x" type="number" step="any" class="mono" value="1.022011670988" /></div>
+            <div class="field"><label for="ic-y">y<sub>0</sub> [LU]</label><input id="ic-y" type="number" step="any" class="mono" value="0" /></div>
+            <div class="field"><label for="ic-z">z<sub>0</sub> [LU]</label><input id="ic-z" type="number" step="any" class="mono" value="-0.18209" /></div>
+            <div class="field"><label for="ic-vx">v<sub>x0</sub> [VU]</label><input id="ic-vx" type="number" step="any" class="mono" value="0" /></div>
+            <div class="field"><label for="ic-vy">v<sub>y0</sub> [VU]</label><input id="ic-vy" type="number" step="any" class="mono" value="-0.103234915752" /></div>
+            <div class="field"><label for="ic-vz">v<sub>z0</sub> [VU]</label><input id="ic-vz" type="number" step="any" class="mono" value="0" /></div>
+          </div>
+          <div class="field">
+            <label for="ic-period">Initial Period T [TU]</label>
+            <input id="ic-period" type="number" step="any" class="mono" value="1.510981408797" />
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. GENERALIZED MULTIPLE SHOOTING ENGINE -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">2. Generalized Multiple Shooting &amp; Propagator</h2>
+        </div>
+
+        <label class="check-row">
+          <input id="ms-enable" type="checkbox" checked />
+          <span><strong>Run Generalized Multiple Shooting</strong> (42-ODE STM + SVD)</span>
+        </label>
+
+        <div class="form-grid" style="margin-top:6px;">
+          <div class="field full">
+            <label for="ms-mu">Target Mass Ratio &mu; = m<sub>2</sub>/(m<sub>1</sub> + m<sub>2</sub>)</label>
+            <input id="ms-mu" type="number" step="any" class="mono" value="0.01215058560962404" />
+            <div class="chip-row">
+              <button type="button" class="chip" id="chip-mu-jpl">JPL E–M &mu;</button>
+              <button type="button" class="chip" id="chip-mu-orekit">Orekit E–M &mu;</button>
+              <button type="button" class="chip" id="chip-mu-sys">Active System &mu;</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="ms-nodes">Patch Nodes (M)</label>
+            <input id="ms-nodes" type="number" min="4" max="24" step="1" value="12" />
+          </div>
+          <div class="field">
+            <label for="ms-revs">Propagate Revolutions</label>
+            <input id="ms-revs" type="number" min="0.5" max="6" step="0.5" value="1" />
+          </div>
+          <div class="field">
+            <label for="ms-constraint">Family Constraint</label>
+            <select id="ms-constraint">
+              <option value="MINIMUM_NORM" selected>Minimum Norm (Closest)</option>
+              <option value="FIX_PERIOD">Fix Period T [TU]</option>
+              <option value="FIX_JACOBI">Fix Jacobi Constant C</option>
+              <option value="FIX_X0">Fix Initial x0 [LU]</option>
+              <option value="FIX_Z0">Fix Initial z0 [LU]</option>
+              <option value="FIX_VY0">Fix Initial vy0 [VU]</option>
+            </select>
+          </div>
+          <div class="field" id="wrap-ms-target" style="display:none;">
+            <label for="ms-target" id="ms-target-label">Target Value</label>
+            <input id="ms-target" type="number" step="any" class="mono" />
+          </div>
+          <div class="field">
+            <label for="ms-tol">Tolerance ||F||<sub>2</sub></label>
+            <select id="ms-tol">
+              <option value="1e-9">1e-9 (Fast)</option>
+              <option value="1e-11" selected>1e-11 (Standard)</option>
+              <option value="1e-12">1e-12 (Tight)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="ms-maxiter">Max Iterations</label>
+            <input id="ms-maxiter" type="number" min="5" max="80" step="1" value="35" />
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:6px;">
+          <button id="btn-solve-plot" class="btn btn-primary btn-block">Refine &amp; Add to 3D Plot</button>
+        </div>
+        <div id="solver-status" class="status-banner"></div>
+      </section>
+
+      <!-- 3. PLOTTED ORBITS MANAGER -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">3. Plotted Orbits (<span id="orbit-count">0</span>)</h2>
+          <button id="btn-clear-all" class="btn btn-secondary btn-sm">Clear All</button>
+        </div>
+        <div id="layer-list" class="layer-list"></div>
+      </section>
+    </aside>
+
+    <!-- MAIN RIGHT WORKSPACE -->
+    <main class="main-pane">
+      <!-- 3D Display Toolbar -->
+      <div class="plot-toolbar">
+        <div class="toolbar-group">
+          <span class="toolbar-label">Units:</span>
+          <select id="disp-units" style="width:auto; padding:4px 8px;">
+            <option value="nd" selected>Non-dimensional [LU]</option>
+            <option value="km">Dimensional [km]</option>
+          </select>
+
+          <span class="toolbar-label" style="margin-left:6px;">Origin:</span>
+          <select id="disp-origin" style="width:auto; padding:4px 8px;">
+            <option value="barycenter" selected>Barycenter</option>
+            <option value="secondary">Secondary (Moon)-Centered</option>
+          </select>
+
+          <span class="toolbar-label" style="margin-left:6px;">Lagrange:</span>
+          <select id="disp-lagrange" style="width:auto; padding:4px 8px;">
+            <option value="l1l2" selected>L1 &amp; L2</option>
+            <option value="all">All L1–L5</option>
+            <option value="none">Hidden</option>
+          </select>
+        </div>
+
+        <div class="toolbar-group">
+          <label class="check-row" style="margin:0;">
+            <input id="disp-primary" type="checkbox" checked />
+            <span>Primary (Earth)</span>
+          </label>
+          <label class="check-row" style="margin:0;">
+            <input id="disp-nodes" type="checkbox" />
+            <span>Patch Nodes</span>
+          </label>
+          <label class="check-row" style="margin:0;">
+            <input id="disp-start" type="checkbox" checked />
+            <span>Start (t<sub>0</sub>)</span>
+          </label>
+        </div>
+
+        <div class="toolbar-group">
+          <button class="btn btn-secondary btn-sm" data-cam="iso">3D Iso</button>
+          <button class="btn btn-secondary btn-sm" data-cam="xy">XY Top</button>
+          <button class="btn btn-secondary btn-sm" data-cam="xz">XZ Side</button>
+          <button class="btn btn-secondary btn-sm" data-cam="yz">YZ Front</button>
+        </div>
+      </div>
+
+      <!-- 3D Plotly Canvas -->
+      <div class="plot-container">
+        <div id="plot3d"></div>
+      </div>
+
+      <!-- Telemetry & Export Panel -->
+      <section class="telemetry-panel">
+        <div class="telemetry-header">
+          <div class="telemetry-title">
+            <span id="tel-name">No orbit selected</span>
+            <span id="tel-badge" class="pill raw">—</span>
+          </div>
+          <div class="btn-row" style="flex:0 0 auto;">
+            <button id="btn-copy-json" class="btn btn-secondary btn-sm">Copy State JSON</button>
+            <button id="btn-copy-java" class="btn btn-secondary btn-sm">Copy Java double[]</button>
+            <button id="btn-download-csv" class="btn btn-secondary btn-sm">Download Synodic CSV</button>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-label">Multiple Shooting</div>
+            <div class="metric-val" id="m-defect">—</div>
+            <div class="metric-sub" id="m-iters">Defect ||F||2 · Iterations</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Orbital Period T</div>
+            <div class="metric-val" id="m-period">—</div>
+            <div class="metric-sub" id="m-period-days">TU · days</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Jacobi Constant C</div>
+            <div class="metric-val" id="m-jacobi">—</div>
+            <div class="metric-sub" id="m-jacobi-drift">Max drift &Delta;C</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Stability (Monodromy)</div>
+            <div class="metric-val" id="m-stab">—</div>
+            <div class="metric-sub" id="m-broucke">Broucke (&nu;1, &nu;2)</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Symplectic Error</div>
+            <div class="metric-val" id="m-symp">—</div>
+            <div class="metric-sub" id="m-lyap">Lyapunov &sigma;u</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Min Secondary Clearance</div>
+            <div class="metric-val" id="m-r2min">—</div>
+            <div class="metric-sub" id="m-r2alt">Surface altitude</div>
+          </div>
+        </div>
+
+        <details id="tel-state-details">
+          <summary>Inspect Refined Initial State [x0, y0, z0, vx0, vy0, vz0]</summary>
+          <pre id="tel-state-pre" class="code-block">—</pre>
+        </details>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- HELP / CORS GUIDE MODAL -->
+<div id="help-modal" class="modal-backdrop">
+  <div class="modal">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h2>JPL API, GitHub Pages CORS &amp; Multiple Shooting Guide</h2>
+      <button id="btn-close-help" class="btn btn-secondary btn-sm">Close</button>
+    </div>
+
+    <h3>1. How the Multiple Shooting Solver Works</h3>
+    <p>
+      This page ports PaOS's <code>GeneralizedMultipleShooting.java</code> directly to client-side JavaScript:
+    </p>
+    <ul>
+      <li><strong>CR3BP Dynamics &amp; 42-ODE Variational Equations:</strong> Integrates the 6D rotating-frame state plus 36D State Transition Matrix (&Phi;&#x0307; = A(t)&Phi;) with an adaptive Dormand–Prince 5(4) FSAL integrator (rtol = 10<sup>&minus;12</sup>, atol = 10<sup>&minus;13</sup>).</li>
+      <li><strong>Bidirectional Seeding &amp; Gauge-Free Period Variable:</strong> Seeds <em>M</em> patch nodes forward (0 &rarr; T/2) and backward (T &rarr; T/2), preserves relative segment weights <em>w<sub>k</sub></em>, applies an automatic Poincaré or <em>y</em><sub>0</sub> = 0 phase anchor, and solves <em>DF</em>&middot;&Delta;<em>Z</em> = &minus;<em>F</em> using a Golub–Reinsch truncated SVD pseudoinverse with backtracking line search.</li>
+      <li><strong>Monodromy &amp; Stability Analysis:</strong> Multiplies segment STMs <em>M</em> = &Phi;<sub><em>M</em>&minus;1</sub>&cdots;&Phi;<sub>0</sub> to compute Broucke invariants (&nu;<sub>1</sub>, &nu;<sub>2</sub>), exact complex eigenvalues, JPL stability index <em>s</em>, Lyapunov exponent, and symplectic preservation error ||<em>M</em><sup>T</sup>&Omega;<em>M</em> &minus; &Omega;||<sub>F</sub>.</li>
+    </ul>
+
+    <h3>2. Why Direct JPL Fetch Can Be Blocked on GitHub Pages (CORS)</h3>
+    <p>
+      NASA/JPL's <code>ssd-api.jpl.nasa.gov/periodic_orbits.api</code> intentionally omits browser CORS headers (<code>Access-Control-Allow-Origin</code>). On a static GitHub Pages site you have three smooth options:
+    </p>
+    <ol>
+      <li><strong>Instant Built-In Catalog:</strong> Use the <em>Verified Presets</em> tab — 10 exact Earth–Moon periodic orbits converged to &lt; 10<sup>&minus;12</sup> run completely offline with zero network calls.</li>
+      <li><strong>One-Click JSON Import (No Server Needed):</strong> Build any JPL query in the <em>JPL API</em> tab, click <strong>Open JSON Tab</strong>, copy the JSON from your browser, and paste it under <em>Direct JPL JSON Import</em>.</li>
+      <li><strong>Optional Free Live Proxy (Cloudflare Worker):</strong> Deploy this 12-line Worker for free at <code>workers.cloudflare.com</code> and paste its URL into the <em>CORS Proxy Prefix</em> box:</li>
+    </ol>
+<pre class="code-block">export default {
+  async fetch(request) {
+    const target = new URL(request.url).searchParams.get("url");
+    if (!target || !target.startsWith("https://ssd-api.jpl.nasa.gov/periodic_orbits.api")) {
+      return new Response("Forbidden", { status: 403 });
+    }
+    const resp = await fetch(target);
+    const headers = new Headers(resp.headers);
+    headers.set("Access-Control-Allow-Origin", "*");
+    return new Response(resp.body, { status: resp.status, headers });
+  }
+};</pre>
+  </div>
+</div>
+
+<!-- =========================================================================
+     CORE CR3BP ENGINE (PURE JS — INDEPENDENT OF DOM FOR EASY NODE/JSC TESTING)
+     ========================================================================= -->
+<script id="cr3bp-engine">
+(function (globalScope) {
+  "use strict";
+
+  const JPL_EARTH_MOON_MU = 0.01215058560962404;
+  const OREKIT_EARTH_MOON_MU = 0.0121505844;
+
+  const SYSTEMS = {
+    "earth-moon": {
+      id: "earth-moon",
+      label: "Earth–Moon",
+      primaryName: "Earth",
+      secondaryName: "Moon",
+      mu: JPL_EARTH_MOON_MU,
+      lunitKm: 389703.0,
+      tunitSec: 382981.0,
+      r1Km: 6378.137,
+      r2Km: 1737.4,
+      primaryColor: ["#1d4ed8", "#60a5fa"],
+      primaryMarker: "#2563eb",
+      secondaryColor: ["#64748b", "#cbd5e1"],
+      secondaryMarker: "#64748b",
+    },
+    "sun-earth": {
+      id: "sun-earth",
+      label: "Sun–Earth",
+      primaryName: "Sun",
+      secondaryName: "Earth",
+      mu: 3.054200000000000e-6,
+      lunitKm: 149597871.0,
+      tunitSec: 5022635.0,
+      r1Km: 696340.0,
+      r2Km: 6378.137,
+      primaryColor: ["#d97706", "#fde047"],
+      primaryMarker: "#f59e0b",
+      secondaryColor: ["#1d4ed8", "#60a5fa"],
+      secondaryMarker: "#2563eb",
+    },
+    "jupiter-europa": {
+      id: "jupiter-europa",
+      label: "Jupiter–Europa",
+      primaryName: "Jupiter",
+      secondaryName: "Europa",
+      mu: 2.528017528540000e-5,
+      lunitKm: 671100.0,
+      tunitSec: 48822.7,
+      r1Km: 71492.0,
+      r2Km: 1560.8,
+      primaryColor: ["#9a3412", "#fdba74"],
+      primaryMarker: "#c2410c",
+      secondaryColor: ["#64748b", "#e2e8f0"],
+      secondaryMarker: "#94a3b8",
+    },
+    "saturn-titan": {
+      id: "saturn-titan",
+      label: "Saturn–Titan",
+      primaryName: "Saturn",
+      secondaryName: "Titan",
+      mu: 2.366393158331484e-4,
+      lunitKm: 1221870.0,
+      tunitSec: 219313.0,
+      r1Km: 60268.0,
+      r2Km: 2574.7,
+      primaryColor: ["#a16207", "#fef08a"],
+      primaryMarker: "#ca8a04",
+      secondaryColor: ["#b45309", "#fcd34d"],
+      secondaryMarker: "#d97706",
+    },
+    "mars-phobos": {
+      id: "mars-phobos",
+      label: "Mars–Phobos",
+      primaryName: "Mars",
+      secondaryName: "Phobos",
+      mu: 1.661099640153566e-8,
+      lunitKm: 9376.0,
+      tunitSec: 4383.5,
+      r1Km: 3396.2,
+      r2Km: 11.27,
+      primaryColor: ["#991b1b", "#f87171"],
+      primaryMarker: "#dc2626",
+      secondaryColor: ["#57534e", "#a8a29e"],
+      secondaryMarker: "#78716c",
+    },
+  };
+
+  // Verified Earth-Moon periodic orbits (JPL mu = 0.01215058560962404, closure defect < 1e-12)
+  const VERIFIED_PRESETS = [
+    {
+      id: "l2-nrho-92",
+      name: "L2 Southern 9:2 NRHO (Gateway)",
+      family: "halo",
+      sys: "earth-moon",
+      mu: JPL_EARTH_MOON_MU,
+      state: [1.022011670988, 0.0, -0.18209, 0.0, -0.103234915752, 0.0],
+      period: 1.510981408797,
+      jacobi: 3.046510,
+      stability: 1.323,
+    },
+    {
+      id: "l2-halo-s",
+      name: "L2 Southern Halo (T ≈ 14.3 d)",
+      family: "halo",
+      sys: "earth-moon",
+      mu: JPL_EARTH_MOON_MU,
+      state: [1.154024098347, 0.0, -0.13842, 0.0, -0.214930355252, 0.0],
+      period: 3.224998608338,
+      jacobi: 3.080301,
+      stability: 132.332,
+    },
+    {
+      id: "l2-halo-n",
+      name: "L2 Northern Halo (T ≈ 14.3 d)",
+      family: "halo",
+      sys: "earth-moon",
+      mu: JPL_EARTH_MOON_MU,
+      state: [1.154024098347, 0.0, 0.13842, 0.0, -0.214930355252, 0.0],
+      period: 3.224998608338,
+      jacobi: 3.080301,
+      stability: 132.332,
+    },
+    {
+      id: "l1-halo-n",
+      name: "L1 Northern Halo (T ≈ 12.3 d)",
+      family: "halo",
+      sys: "earth-moon",
+      mu: JPL_EARTH_MOON_MU,
+      state: [0.833812541338, 0.0, 0.135, 0.0, 0.247359785660, 0.0],
+      period: 2.772805788892,
+      jacobi: 3.058963,
+      stability: 95.888,
+    },
+    {
+      id: "l1-halo-s",
+      name: "L1 Southern Halo (T ≈ 12.3 d)",
+      family: "halo",
+      sys: "earth-moon",
+      mu: JPL_EARTH_MOON_MU,
+      state: [0.833812541338, 0.0, -0.135, 0.0, 0.247359785660, 0.0],
+      period: 2.772805788892,
+      jacobi: 3.058963,
+      stability: 95.888,
+    },
+    {
+      id: "dro-14d",
+      name: "Distant Retrograde Orbit — DRO (Stable)",
+      family: "dro",
+      sys: "earth-moon",
+      mu: JPL_EARTH_MOON_MU,
+      state: [0.80566, 0.0, 0.0, 0.0, 0.519467371791, 0.0],
+      period: 3.206401071799,
+      jacobi: 2.928465,
+      stability: 1.000,
+    },
+    {
+      id: "butterfly-s",
+      name: "Southern Butterfly Orbit (T ≈ 12.4 d)",
+      family: "butterfly",
+      sys: "earth-moon",
+      mu: JPL_EARTH_MOON_MU,
+      state: [1.040605175468, 0.0, -0.1735, 0.0, -0.077078420275, 0.0],
+      period: 2.807436353680,
+      jacobi: 3.062638,
+      stability: 2.173,
+    },
+    {
+      id: "butterfly-stable",
+      name: "Southern Butterfly — Near-Stable (T ≈ 11.1 d)",
+      family: "butterfly",
+      sys: "earth-moon",
+      mu: JPL_EARTH_MOON_MU,
+      state: [1.003971451346, 0.0, -0.165, 0.0, -0.060208716522, 0.0],
+      period: 2.512668248412,
+      jacobi: 3.070129,
+      stability: 1.000,
+    },
+    {
+      id: "l1-lyap",
+      name: "L1 Planar Lyapunov (T ≈ 13.2 d)",
+      family: "lyapunov",
+      sys: "earth-moon",
+      mu: JPL_EARTH_MOON_MU,
+      state: [0.81, 0.0, 0.0, 0.0, 0.272258981388, 0.0],
+      period: 2.988570163577,
+      jacobi: 3.121700,
+      stability: 704.756,
+    },
+    {
+      id: "l2-lyap",
+      name: "L2 Planar Lyapunov (T ≈ 15.1 d)",
+      family: "lyapunov",
+      sys: "earth-moon",
+      mu: JPL_EARTH_MOON_MU,
+      state: [1.12, 0.0, 0.0, 0.0, 0.177873855033, 0.0],
+      period: 3.416433282888,
+      jacobi: 3.151736,
+      stability: 603.956,
+    },
+    {
+      id: "l1-vertical",
+      name: "L1 Vertical Figure-8 (T ≈ 17.9 d)",
+      family: "vertical",
+      sys: "earth-moon",
+      mu: JPL_EARTH_MOON_MU,
+      state: [0.826217931775, 0.0, 0.0, 0.0, 0.262460346182, 0.35],
+      period: 4.039046065549,
+      jacobi: 2.998199,
+      stability: 241.962,
+    },
+  ];
+
+  // =========================================================================
+  // 1. CR3BP Dynamics & Lagrange Points (matches GeneralizedMultipleShooting)
+  // =========================================================================
+
+  class CR3BPDynamics {
+    constructor(mu, primaryRadiusNd = 0.0, secondaryRadiusNd = 0.0) {
+      this.mu = mu;
+      this.mu1 = 1.0 - mu;
+      this.primaryRadiusNd = primaryRadiusNd;
+      this.secondaryRadiusNd = secondaryRadiusNd;
+    }
+
+    computeJacobi(s) {
+      const x = s[0], y = s[1], z = s[2], vx = s[3], vy = s[4], vz = s[5];
+      const r1 = Math.sqrt((x + this.mu) * (x + this.mu) + y * y + z * z);
+      const r2 = Math.sqrt((x - this.mu1) * (x - this.mu1) + y * y + z * z);
+      const pseudoPotential = 0.5 * (x * x + y * y) + (this.mu1 / r1) + (this.mu / r2);
+      return 2.0 * pseudoPotential - (vx * vx + vy * vy + vz * vz);
+    }
+
+    computeJacobiGradient(s) {
+      const x = s[0], y = s[1], z = s[2], vx = s[3], vy = s[4], vz = s[5];
+      const r1Sq = (x + this.mu) * (x + this.mu) + y * y + z * z;
+      const r2Sq = (x - this.mu1) * (x - this.mu1) + y * y + z * z;
+      const r1_3 = r1Sq * Math.sqrt(r1Sq);
+      const r2_3 = r2Sq * Math.sqrt(r2Sq);
+      return [
+        2.0 * x - 2.0 * (this.mu1 * (x + this.mu) / r1_3 + this.mu * (x - this.mu1) / r2_3),
+        2.0 * y - 2.0 * (this.mu1 * y / r1_3 + this.mu * y / r2_3),
+        -2.0 * (this.mu1 * z / r1_3 + this.mu * z / r2_3),
+        -2.0 * vx,
+        -2.0 * vy,
+        -2.0 * vz,
+      ];
+    }
+
+    distanceToPrimary1(s) {
+      const dx = s[0] + this.mu;
+      return Math.sqrt(dx * dx + s[1] * s[1] + s[2] * s[2]);
+    }
+
+    distanceToPrimary2(s) {
+      const dx = s[0] - this.mu1;
+      return Math.sqrt(dx * dx + s[1] * s[1] + s[2] * s[2]);
+    }
+
+    derivative(s, out) {
+      const x = s[0], y = s[1], z = s[2], vx = s[3], vy = s[4], vz = s[5];
+      const dx1 = x + this.mu;
+      const dx2 = x - this.mu1;
+      const r1Sq = dx1 * dx1 + y * y + z * z;
+      const r2Sq = dx2 * dx2 + y * y + z * z;
+      const r1_3 = r1Sq * Math.sqrt(r1Sq);
+      const r2_3 = r2Sq * Math.sqrt(r2Sq);
+      const m1r3 = this.mu1 / r1_3;
+      const m2r3 = this.mu / r2_3;
+
+      const res = out || new Float64Array(6);
+      res[0] = vx;
+      res[1] = vy;
+      res[2] = vz;
+      res[3] = 2.0 * vy + x - m1r3 * dx1 - m2r3 * dx2;
+      res[4] = -2.0 * vx + y - m1r3 * y - m2r3 * y;
+      res[5] = -m1r3 * z - m2r3 * z;
+      return res;
+    }
+
+    combinedDerivative(y42, out) {
+      const x = y42[0], y = y42[1], z = y42[2], vx = y42[3], vy = y42[4], vz = y42[5];
+      const dx1 = x + this.mu;
+      const dx2 = x - this.mu1;
+      const r1Sq = dx1 * dx1 + y * y + z * z;
+      const r2Sq = dx2 * dx2 + y * y + z * z;
+      const r1 = Math.sqrt(r1Sq);
+      const r2 = Math.sqrt(r2Sq);
+      const r1_3 = r1Sq * r1;
+      const r2_3 = r2Sq * r2;
+      const r1_5 = r1_3 * r1Sq;
+      const r2_5 = r2_3 * r2Sq;
+
+      const m1r3 = this.mu1 / r1_3;
+      const m2r3 = this.mu / r2_3;
+      const m1r5 = 3.0 * this.mu1 / r1_5;
+      const m2r5 = 3.0 * this.mu / r2_5;
+
+      const dUxx = 1.0 - m1r3 + m1r5 * dx1 * dx1 - m2r3 + m2r5 * dx2 * dx2;
+      const dUyy = 1.0 - m1r3 + m1r5 * y * y - m2r3 + m2r5 * y * y;
+      const dUzz = -m1r3 + m1r5 * z * z - m2r3 + m2r5 * z * z;
+      const dUxy = m1r5 * dx1 * y + m2r5 * dx2 * y;
+      const dUxz = m1r5 * dx1 * z + m2r5 * dx2 * z;
+      const dUyz = m1r5 * y * z + m2r5 * y * z;
+
+      const d = out || new Float64Array(42);
+      d[0] = vx;
+      d[1] = vy;
+      d[2] = vz;
+      d[3] = 2.0 * vy + x - m1r3 * dx1 - m2r3 * dx2;
+      d[4] = -2.0 * vx + y - m1r3 * y - m2r3 * y;
+      d[5] = -m1r3 * z - m2r3 * z;
+
+      // dPhi/dt = A * Phi (Phi stored row-major at offset 6)
+      for (let j = 0; j < 6; j++) {
+        const p0 = y42[6 + j];
+        const p1 = y42[12 + j];
+        const p2 = y42[18 + j];
+        const p3 = y42[24 + j];
+        const p4 = y42[30 + j];
+        const p5 = y42[36 + j];
+
+        d[6 + j]  = p3;
+        d[12 + j] = p4;
+        d[18 + j] = p5;
+        d[24 + j] = dUxx * p0 + dUxy * p1 + dUxz * p2 + 2.0 * p4;
+        d[30 + j] = dUxy * p0 + dUyy * p1 + dUyz * p2 - 2.0 * p3;
+        d[36 + j] = dUxz * p0 + dUyz * p1 + dUzz * p2;
+      }
+      return d;
+    }
+  }
+
+  function computeLagrangePoints(mu) {
+    const mu1 = 1.0 - mu;
+    const hill = Math.cbrt(mu / 3.0);
+
+    // L1 in (-mu, 1-mu)
+    let x1 = mu1 - hill;
+    for (let it = 0; it < 40; it++) {
+      const d1 = x1 + mu;
+      const d2 = mu1 - x1;
+      const f = x1 - mu1 / (d1 * d1) + mu / (d2 * d2);
+      const df = 1.0 + 2.0 * mu1 / (d1 * d1 * d1) + 2.0 * mu / (d2 * d2 * d2);
+      const step = f / df;
+      x1 -= step;
+      if (Math.abs(step) < 1e-15) break;
+    }
+
+    // L2 in (1-mu, +inf)
+    let x2 = mu1 + hill;
+    for (let it = 0; it < 40; it++) {
+      const d1 = x2 + mu;
+      const d2 = x2 - mu1;
+      const f = x2 - mu1 / (d1 * d1) - mu / (d2 * d2);
+      const df = 1.0 + 2.0 * mu1 / (d1 * d1 * d1) + 2.0 * mu / (d2 * d2 * d2);
+      const step = f / df;
+      x2 -= step;
+      if (Math.abs(step) < 1e-15) break;
+    }
+
+    // L3 in (-inf, -mu)
+    let x3 = -1.0 - (5.0 / 12.0) * mu;
+    for (let it = 0; it < 40; it++) {
+      const d1 = -(x3 + mu);
+      const d2 = mu1 - x3;
+      const f = x3 + mu1 / (d1 * d1) + mu / (d2 * d2);
+      const df = 1.0 + 2.0 * mu1 / (d1 * d1 * d1) + 2.0 * mu / (d2 * d2 * d2);
+      const step = f / df;
+      x3 -= step;
+      if (Math.abs(step) < 1e-15) break;
+    }
+
+    const sq3h = Math.sqrt(3.0) / 2.0;
+    return {
+      L1: [x1, 0.0, 0.0],
+      L2: [x2, 0.0, 0.0],
+      L3: [x3, 0.0, 0.0],
+      L4: [0.5 - mu, sq3h, 0.0],
+      L5: [0.5 - mu, -sq3h, 0.0],
+    };
+  }
+
+  // =========================================================================
+  // 2. Adaptive Dormand-Prince 5(4) FSAL Integrator
+  // =========================================================================
+
+  function dopri5Integrate(derivFn, y0, tf, options = {}) {
+    const n = y0.length;
+    const rtol = options.rtol ?? 1e-12;
+    const atol = options.atol ?? 1e-13;
+    const maxStep = options.maxStep ?? Math.max(1e-5, Math.min(0.05, Math.abs(tf) * 0.25));
+    const maxSteps = options.maxSteps ?? 40000;
+    const record = Boolean(options.record);
+
+    const y = new Float64Array(y0);
+    if (Math.abs(tf) < 1e-15) {
+      return {
+        y: Array.from(y),
+        trajectory: record ? [{ t: 0.0, s: Array.from(y.subarray(0, 6)) }] : null,
+      };
+    }
+
+    const sgn = tf >= 0 ? 1.0 : -1.0;
+    let t = 0.0;
+    let h = sgn * Math.min(maxStep, Math.max(1e-6, Math.abs(tf) * 0.02));
+
+    let k1 = new Float64Array(n);
+    const k2 = new Float64Array(n);
+    const k3 = new Float64Array(n);
+    const k4 = new Float64Array(n);
+    const k5 = new Float64Array(n);
+    const k6 = new Float64Array(n);
+    let k7 = new Float64Array(n);
+    const yt = new Float64Array(n);
+    const y5 = new Float64Array(n);
+
+    derivFn(y, k1);
+    const traj = record ? [{ t: 0.0, s: Array.from(y.subarray(0, 6)) }] : null;
+
+    // Dormand-Prince 5(4) coefficients
+    const a21 = 1 / 5;
+    const a31 = 3 / 40, a32 = 9 / 40;
+    const a41 = 44 / 45, a42 = -56 / 15, a43 = 32 / 9;
+    const a51 = 19372 / 6561, a52 = -25360 / 2187, a53 = 64448 / 6561, a54 = -212 / 729;
+    const a61 = 9017 / 3168, a62 = -355 / 33, a63 = 46732 / 5247, a64 = 49 / 176, a65 = -5103 / 18656;
+    const b1 = 35 / 384, b3 = 500 / 1113, b4 = 125 / 192, b5 = -2187 / 6784, b6 = 11 / 84;
+    const e1 = 71 / 57600, e3 = -71 / 16695, e4 = 71 / 1920, e5 = -17253 / 339200, e6 = 22 / 525, e7 = -1 / 40;
+
+    let steps = 0;
+    while (Math.abs(tf - t) > 1e-15 && steps < maxSteps) {
+      if (Math.abs(h) > Math.abs(tf - t)) {
+        h = tf - t;
+      }
+
+      for (let i = 0; i < n; i++) yt[i] = y[i] + h * a21 * k1[i];
+      derivFn(yt, k2);
+
+      for (let i = 0; i < n; i++) yt[i] = y[i] + h * (a31 * k1[i] + a32 * k2[i]);
+      derivFn(yt, k3);
+
+      for (let i = 0; i < n; i++) yt[i] = y[i] + h * (a41 * k1[i] + a42 * k2[i] + a43 * k3[i]);
+      derivFn(yt, k4);
+
+      for (let i = 0; i < n; i++) {
+        yt[i] = y[i] + h * (a51 * k1[i] + a52 * k2[i] + a53 * k3[i] + a54 * k4[i]);
+      }
+      derivFn(yt, k5);
+
+      for (let i = 0; i < n; i++) {
+        yt[i] = y[i] + h * (a61 * k1[i] + a62 * k2[i] + a63 * k3[i] + a64 * k4[i] + a65 * k5[i]);
+      }
+      derivFn(yt, k6);
+
+      for (let i = 0; i < n; i++) {
+        y5[i] = y[i] + h * (b1 * k1[i] + b3 * k3[i] + b4 * k4[i] + b5 * k5[i] + b6 * k6[i]);
+      }
+      derivFn(y5, k7);
+
+      let errSq = 0.0;
+      for (let i = 0; i < n; i++) {
+        const err = h * (e1 * k1[i] + e3 * k3[i] + e4 * k4[i] + e5 * k5[i] + e6 * k6[i] + e7 * k7[i]);
+        const sc = atol + rtol * Math.max(Math.abs(y[i]), Math.abs(y5[i]));
+        const ratio = err / sc;
+        errSq += ratio * ratio;
+      }
+      const errNorm = Math.sqrt(errSq / n);
+      if (!Number.isFinite(errNorm)) {
+        return { y: new Array(n).fill(NaN), trajectory: traj, failed: true };
+      }
+
+      if (errNorm <= 1.0) {
+        t += h;
+        y.set(y5);
+        const tmp = k1; k1 = k7; k7 = tmp;
+        steps++;
+        if (record) {
+          traj.push({ t, s: Array.from(y.subarray(0, 6)) });
+        }
+      }
+
+      const fac = errNorm > 0 ? 0.9 * Math.pow(errNorm, -0.2) : 5.0;
+      h *= Math.min(5.0, Math.max(0.2, fac));
+      if (Math.abs(h) > maxStep) h = sgn * maxStep;
+      if (Math.abs(h) < 1e-13) break;
+    }
+
+    return { y: Array.from(y), trajectory: traj, failed: false };
+  }
+
+  function propagateWithStm(dynamics, initialState, dt) {
+    const y0 = new Float64Array(42);
+    for (let i = 0; i < 6; i++) {
+      y0[i] = initialState[i];
+      y0[6 + i * 6 + i] = 1.0;
+    }
+    const res = dopri5Integrate(
+      (y, out) => dynamics.combinedDerivative(y, out),
+      y0,
+      dt,
+      { rtol: 1e-12, atol: 1e-13 }
+    );
+    const yf = res.y;
+    const finalState = yf.slice(0, 6);
+    const stm = Array.from({ length: 6 }, (_, i) => yf.slice(6 + i * 6, 6 + (i + 1) * 6));
+    const finalDerivative = Array.from(dynamics.derivative(finalState));
+    return { finalState, stm, finalDerivative, failed: Boolean(res.failed) };
+  }
+
+  function propagateStateOnly(dynamics, initialState, dt) {
+    const res = dopri5Integrate(
+      (y, out) => dynamics.derivative(y, out),
+      initialState,
+      dt,
+      { rtol: 1e-12, atol: 1e-13 }
+    );
+    return res.y;
+  }
+
+  function propagateTrajectory(dynamics, initialState, totalDuration, maxStep) {
+    const stepCap = maxStep ?? Math.min(0.015, Math.abs(totalDuration) / 420);
+    const res = dopri5Integrate(
+      (y, out) => dynamics.derivative(y, out),
+      initialState,
+      totalDuration,
+      { rtol: 1e-12, atol: 1e-13, maxStep: Math.max(1e-4, stepCap), record: true }
+    );
+    const pts = res.trajectory || [];
+    let minR1 = Infinity, minR2 = Infinity;
+    let c0 = pts.length ? dynamics.computeJacobi(pts[0].s) : NaN;
+    let maxJacobiDrift = 0.0;
+    const enriched = pts.map((p) => {
+      const r1 = dynamics.distanceToPrimary1(p.s);
+      const r2 = dynamics.distanceToPrimary2(p.s);
+      const c = dynamics.computeJacobi(p.s);
+      if (r1 < minR1) minR1 = r1;
+      if (r2 < minR2) minR2 = r2;
+      const dc = Math.abs(c - c0);
+      if (dc > maxJacobiDrift) maxJacobiDrift = dc;
+      return { t: p.t, s: p.s, r1, r2, C: c };
+    });
+    return { points: enriched, minR1, minR2, jacobi0: c0, maxJacobiDrift };
+  }
+
+  // =========================================================================
+  // 3. Golub-Reinsch Singular Value Decomposition (for Truncated SVD Solver)
+  // =========================================================================
+
+  function hypot(a, b) {
+    const aa = Math.abs(a), bb = Math.abs(b);
+    if (aa > bb) {
+      const r = bb / aa;
+      return aa * Math.sqrt(1 + r * r);
+    }
+    if (bb === 0) return 0;
+    const r = aa / bb;
+    return bb * Math.sqrt(1 + r * r);
+  }
+
+  function svdDecompose(A) {
+    // Thin SVD of m x n matrix A (requires m >= n) -> { U (m x n), S (n), V (n x n) }
+    const m = A.length;
+    const n = A[0].length;
+    const u = A.map((row) => Float64Array.from(row));
+    const v = Array.from({ length: n }, () => new Float64Array(n));
+    const s = new Float64Array(n);
+    const e = new Float64Array(n);
+    const work = new Float64Array(m);
+
+    const nct = Math.min(m - 1, n);
+    const nrt = Math.max(0, n - 2);
+    const maxK = Math.max(nct, nrt);
+
+    for (let k = 0; k < maxK; k++) {
+      if (k < nct) {
+        s[k] = 0;
+        for (let i = k; i < m; i++) s[k] = hypot(s[k], u[i][k]);
+        if (s[k] !== 0) {
+          if (u[k][k] < 0) s[k] = -s[k];
+          for (let i = k; i < m; i++) u[i][k] /= s[k];
+          u[k][k] += 1.0;
+        }
+        s[k] = -s[k];
+      }
+      for (let j = k + 1; j < n; j++) {
+        if (k < nct && s[k] !== 0) {
+          let t = 0;
+          for (let i = k; i < m; i++) t += u[i][k] * u[i][j];
+          t = -t / u[k][k];
+          for (let i = k; i < m; i++) u[i][j] += t * u[i][k];
+        }
+        e[j] = u[k][j];
+      }
+      if (k < nrt) {
+        e[k] = 0;
+        for (let i = k + 1; i < n; i++) e[k] = hypot(e[k], e[i]);
+        if (e[k] !== 0) {
+          if (e[k + 1] < 0) e[k] = -e[k];
+          for (let i = k + 1; i < n; i++) e[i] /= e[k];
+          e[k + 1] += 1.0;
+        }
+        e[k] = -e[k];
+        if (k + 1 < m && e[k] !== 0) {
+          for (let i = k + 1; i < m; i++) work[i] = 0;
+          for (let j = k + 1; j < n; j++) {
+            for (let i = k + 1; i < m; i++) work[i] += e[j] * u[i][j];
+          }
+          for (let j = k + 1; j < n; j++) {
+            const t = -e[j] / e[k + 1];
+            for (let i = k + 1; i < m; i++) u[i][j] += t * work[i];
+          }
+        }
+        for (let i = k + 1; i < n; i++) v[i][k] = e[i];
+      }
+    }
+
+    let p = n;
+    if (nct < n) s[nct] = u[nct][nct];
+    if (nrt + 1 < p) e[nrt] = u[nrt][p - 1];
+    e[p - 1] = 0.0;
+
+    // Accumulate U
+    for (let j = nct; j < n; j++) {
+      for (let i = 0; i < m; i++) u[i][j] = 0.0;
+      u[j][j] = 1.0;
+    }
+    for (let k = nct - 1; k >= 0; k--) {
+      if (s[k] !== 0) {
+        for (let j = k + 1; j < n; j++) {
+          let t = 0;
+          for (let i = k; i < m; i++) t += u[i][k] * u[i][j];
+          t = -t / u[k][k];
+          for (let i = k; i < m; i++) u[i][j] += t * u[i][k];
+        }
+        for (let i = k; i < m; i++) u[i][k] = -u[i][k];
+        u[k][k] += 1.0;
+        for (let i = 0; i < k; i++) u[i][k] = 0.0;
+      } else {
+        for (let i = 0; i < m; i++) u[i][k] = 0.0;
+        u[k][k] = 1.0;
+      }
+    }
+
+    // Accumulate V
+    for (let k = n - 1; k >= 0; k--) {
+      if (k < nrt && e[k] !== 0) {
+        for (let j = k + 1; j < n; j++) {
+          let t = 0;
+          for (let i = k + 1; i < n; i++) t += v[i][k] * v[i][j];
+          t = -t / v[k + 1][k];
+          for (let i = k + 1; i < n; i++) v[i][j] += t * v[i][k];
+        }
+      }
+      for (let i = 0; i < n; i++) v[i][k] = 0.0;
+      v[k][k] = 1.0;
+    }
+
+    // Main bidiagonal QR iteration loop
+    const pp = p - 1;
+    const eps = 2.220446049250313e-16;
+    const tiny = 1e-300;
+    let iter = 0;
+
+    while (p > 0 && iter < 2000) {
+      let k, kase;
+      for (k = p - 2; k >= -1; k--) {
+        if (k === -1) break;
+        if (Math.abs(e[k]) <= tiny + eps * (Math.abs(s[k]) + Math.abs(s[k + 1]))) {
+          e[k] = 0.0;
+          break;
+        }
+      }
+      if (k === p - 2) {
+        kase = 4;
+      } else {
+        let ks;
+        for (ks = p - 1; ks >= k; ks--) {
+          if (ks === k) break;
+          const t = (ks !== p ? Math.abs(e[ks]) : 0) + (ks !== k + 1 ? Math.abs(e[ks - 1]) : 0);
+          if (Math.abs(s[ks]) <= tiny + eps * t) {
+            s[ks] = 0.0;
+            break;
+          }
+        }
+        if (ks === k) kase = 3;
+        else if (ks === p - 1) kase = 1;
+        else { kase = 2; k = ks; }
+      }
+      k++;
+
+      if (kase === 1) {
+        let f = e[p - 2];
+        e[p - 2] = 0.0;
+        for (let j = p - 2; j >= k; j--) {
+          let t = hypot(s[j], f);
+          const cs = s[j] / t, sn = f / t;
+          s[j] = t;
+          if (j !== k) {
+            f = -sn * e[j - 1];
+            e[j - 1] = cs * e[j - 1];
+          }
+          for (let i = 0; i < n; i++) {
+            t = cs * v[i][j] + sn * v[i][p - 1];
+            v[i][p - 1] = -sn * v[i][j] + cs * v[i][p - 1];
+            v[i][j] = t;
+          }
+        }
+      } else if (kase === 2) {
+        let f = e[k - 1];
+        e[k - 1] = 0.0;
+        for (let j = k; j < p; j++) {
+          let t = hypot(s[j], f);
+          const cs = s[j] / t, sn = f / t;
+          s[j] = t;
+          f = -sn * e[j];
+          e[j] = cs * e[j];
+          for (let i = 0; i < m; i++) {
+            t = cs * u[i][j] + sn * u[i][k - 1];
+            u[i][k - 1] = -sn * u[i][j] + cs * u[i][k - 1];
+            u[i][j] = t;
+          }
+        }
+      } else if (kase === 3) {
+        const scale = Math.max(
+          Math.abs(s[p - 1]), Math.abs(s[p - 2]), Math.abs(e[p - 2]),
+          Math.abs(s[k]), Math.abs(e[k])
+        ) || 1.0;
+        const sp = s[p - 1] / scale;
+        const spm1 = s[p - 2] / scale;
+        const epm1 = e[p - 2] / scale;
+        const sk = s[k] / scale;
+        const ek = e[k] / scale;
+        const b = ((spm1 + sp) * (spm1 - sp) + epm1 * epm1) / 2.0;
+        const c = (sp * epm1) * (sp * epm1);
+        let shift = 0.0;
+        if (b !== 0.0 || c !== 0.0) {
+          shift = Math.sqrt(b * b + c);
+          if (b < 0.0) shift = -shift;
+          shift = c / (b + shift);
+        }
+        let f = (sk + sp) * (sk - sp) + shift;
+        let g = sk * ek;
+        for (let j = k; j < p - 1; j++) {
+          let t = hypot(f, g);
+          let cs = t ? f / t : 1.0, sn = t ? g / t : 0.0;
+          if (j !== k) e[j - 1] = t;
+          f = cs * s[j] + sn * e[j];
+          e[j] = cs * e[j] - sn * s[j];
+          g = sn * s[j + 1];
+          s[j + 1] = cs * s[j + 1];
+          for (let i = 0; i < n; i++) {
+            t = cs * v[i][j] + sn * v[i][j + 1];
+            v[i][j + 1] = -sn * v[i][j] + cs * v[i][j + 1];
+            v[i][j] = t;
+          }
+          t = hypot(f, g);
+          cs = t ? f / t : 1.0;
+          sn = t ? g / t : 0.0;
+          s[j] = t;
+          f = cs * e[j] + sn * s[j + 1];
+          s[j + 1] = -sn * e[j] + cs * s[j + 1];
+          g = sn * e[j + 1];
+          e[j + 1] = cs * e[j + 1];
+          for (let i = 0; i < m; i++) {
+            t = cs * u[i][j] + sn * u[i][j + 1];
+            u[i][j + 1] = -sn * u[i][j] + cs * u[i][j + 1];
+            u[i][j] = t;
+          }
+        }
+        e[p - 2] = f;
+        iter++;
+      } else {
+        if (s[k] <= 0.0) {
+          s[k] = s[k] < 0.0 ? -s[k] : 0.0;
+          for (let i = 0; i <= pp; i++) v[i][k] = -v[i][k];
+        }
+        while (k < pp) {
+          if (s[k] >= s[k + 1]) break;
+          let t = s[k]; s[k] = s[k + 1]; s[k + 1] = t;
+          for (let i = 0; i < n; i++) { t = v[i][k + 1]; v[i][k + 1] = v[i][k]; v[i][k] = t; }
+          for (let i = 0; i < m; i++) { t = u[i][k + 1]; u[i][k + 1] = u[i][k]; u[i][k] = t; }
+          k++;
+        }
+        iter = 0;
+        p--;
+      }
+    }
+
+    return { U: u, S: s, V: v };
+  }
+
+  function solveMinimumNormSvd(A, b) {
+    const m = A.length;
+    const n = A[0].length;
+    const { U, S, V } = svdDecompose(A);
+    const maxSigma = S.length > 0 ? S[0] : 0.0;
+    const threshold = Math.max(1e-13, maxSigma * 1e-11);
+
+    const utB = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      let dot = 0.0;
+      for (let r = 0; r < m; r++) dot += U[r][i] * b[r];
+      utB[i] = S[i] > threshold ? (-dot / S[i]) : 0.0;
+    }
+
+    const x = new Float64Array(n);
+    for (let j = 0; j < n; j++) {
+      let sum = 0.0;
+      for (let i = 0; i < n; i++) sum += V[j][i] * utB[i];
+      x[j] = sum;
+    }
+    return x;
+  }
+
+  // =========================================================================
+  // 4. Generalized Multiple Shooting Engine & Monodromy Stability Analysis
+  // =========================================================================
+
+  function vecNorm(v) {
+    let s = 0.0;
+    for (let i = 0; i < v.length; i++) s += v[i] * v[i];
+    return Math.sqrt(s);
+  }
+
+  function multiply6x6(A, B) {
+    const C = Array.from({ length: 6 }, () => new Array(6).fill(0.0));
+    for (let i = 0; i < 6; i++) {
+      for (let j = 0; j < 6; j++) {
+        let sum = 0.0;
+        for (let k = 0; k < 6; k++) sum += A[i][k] * B[k][j];
+        C[i][j] = sum;
+      }
+    }
+    return C;
+  }
+
+  function computeSymplecticError(M) {
+    const omega = [
+      [ 0, -2, 0,  1, 0, 0],
+      [ 2,  0, 0,  0, 1, 0],
+      [ 0,  0, 0,  0, 0, 1],
+      [-1,  0, 0,  0, 0, 0],
+      [ 0, -1, 0,  0, 0, 0],
+      [ 0,  0,-1,  0, 0, 0],
+    ];
+    const Mt = Array.from({ length: 6 }, (_, i) => Array.from({ length: 6 }, (_, j) => M[j][i]));
+    const prod = multiply6x6(Mt, multiply6x6(omega, M));
+    let errSq = 0.0;
+    for (let i = 0; i < 6; i++) {
+      for (let j = 0; j < 6; j++) {
+        const d = prod[i][j] - omega[i][j];
+        errSq += d * d;
+      }
+    }
+    return Math.sqrt(errSq);
+  }
+
+  function complexSqrt(re, im) {
+    const r = Math.hypot(re, im);
+    const u = Math.sqrt(0.5 * (r + re));
+    const v = Math.sqrt(0.5 * Math.max(0.0, r - re)) * (im < 0 ? -1 : 1);
+    return [u, v];
+  }
+
+  function computeStabilityAnalysis(segmentStms, totalPeriod) {
+    let M = Array.from({ length: 6 }, (_, i) =>
+      Array.from({ length: 6 }, (_, j) => (i === j ? 1.0 : 0.0))
+    );
+    for (const phiK of segmentStms) {
+      M = multiply6x6(phiK, M);
+    }
+
+    const symplecticError = computeSymplecticError(M);
+    const trM = M[0][0] + M[1][1] + M[2][2] + M[3][3] + M[4][4] + M[5][5];
+    const M2 = multiply6x6(M, M);
+    const trM2 = M2[0][0] + M2[1][1] + M2[2][2] + M2[3][3] + M2[4][4] + M2[5][5];
+
+    const sumNu = 0.5 * (trM - 2.0);
+    const sumSqNu = 0.25 * (trM2 + 2.0);
+    const diffNuSq = 2.0 * sumSqNu - sumNu * sumNu;
+
+    // Exact nontrivial roots of (lam^2 - 2*nu1*lam + 1)*(lam^2 - 2*nu2*lam + 1) = 0
+    let nu1Re, nu1Im, nu2Re, nu2Im;
+    if (diffNuSq >= 0.0) {
+      const d = Math.sqrt(diffNuSq);
+      nu1Re = 0.5 * (sumNu + d); nu1Im = 0.0;
+      nu2Re = 0.5 * (sumNu - d); nu2Im = 0.0;
+    } else {
+      const d = Math.sqrt(-diffNuSq);
+      nu1Re = 0.5 * sumNu; nu1Im = 0.5 * d;
+      nu2Re = 0.5 * sumNu; nu2Im = -0.5 * d;
+    }
+
+    const eigModuli = [1.0, 1.0];
+    for (const [nr, ni] of [[nu1Re, nu1Im], [nu2Re, nu2Im]]) {
+      // disc = nu^2 - 1
+      const discRe = nr * nr - ni * ni - 1.0;
+      const discIm = 2.0 * nr * ni;
+      const [sr, si] = complexSqrt(discRe, discIm);
+      const l1Mod = Math.hypot(nr + sr, ni + si);
+      const l2Mod = Math.hypot(nr - sr, ni - si);
+      eigModuli.push(l1Mod, l2Mod);
+    }
+
+    let maxMod = 1.0;
+    let jplStability = 1.0;
+    for (const mod of eigModuli) {
+      if (mod > 1e-12) {
+        const s_i = 0.5 * (mod + 1.0 / mod);
+        if (s_i > jplStability) jplStability = s_i;
+      }
+      if (mod > maxMod) maxMod = mod;
+    }
+    const lyapunovExponent = totalPeriod > 0 ? Math.log(maxMod) / totalPeriod : 0.0;
+
+    return {
+      monodromyMatrix: M,
+      symplecticError,
+      brouckeNu1: nu1Re,
+      brouckeNu2: nu2Re,
+      isKreinQuartet: diffNuSq < 0.0,
+      stabilityIndex: jplStability,
+      maxEigenvalueModulus: maxMod,
+      lyapunovExponent,
+    };
+  }
+
+  function seedNodesFromInitialState(seedDynamics, initialState, totalPeriod, numNodes) {
+    const M = Math.max(2, Math.floor(numNodes));
+    const dt = totalPeriod / M;
+    const nodes = new Array(M);
+    nodes[0] = initialState.slice(0, 6);
+
+    const half = Math.floor(M / 2);
+    let currFwd = initialState.slice(0, 6);
+    for (let k = 1; k <= half; k++) {
+      currFwd = propagateStateOnly(seedDynamics, currFwd, dt);
+      nodes[k] = currFwd;
+    }
+    let currBwd = initialState.slice(0, 6);
+    for (let k = M - 1; k > half; k--) {
+      currBwd = propagateStateOnly(seedDynamics, currBwd, -dt);
+      nodes[k] = currBwd;
+    }
+    return nodes;
+  }
+
+  function evaluateDefectVector(
+    dynamics, nodes, totalT, prop, x0Init, f0Init, f0Norm,
+    anchorY0, constraint, hasExtra, phaseRow, extraRow, numConstraints
+  ) {
+    const M = nodes.length;
+    const F = new Float64Array(numConstraints);
+
+    for (let k = 0; k < M; k++) {
+      const next = (k + 1) % M;
+      const target = nodes[next];
+      for (let i = 0; i < 6; i++) {
+        F[k * 6 + i] = prop[k].finalState[i] - target[i];
+      }
+    }
+
+    if (anchorY0) {
+      F[phaseRow] = nodes[0][1] - x0Init[1];
+    } else {
+      let dot = 0.0;
+      for (let i = 0; i < 6; i++) {
+        dot += (f0Init[i] / f0Norm) * (nodes[0][i] - x0Init[i]);
+      }
+      F[phaseRow] = dot;
+    }
+
+    if (hasExtra) {
+      if (constraint.type === "FIX_PERIOD") {
+        F[extraRow] = totalT - constraint.targetValue;
+      } else if (constraint.type === "FIX_JACOBI") {
+        F[extraRow] = dynamics.computeJacobi(nodes[0]) - constraint.targetValue;
+      } else if (constraint.type === "FIX_STATE_ELEMENT") {
+        F[extraRow] = nodes[0][constraint.stateIndex] - constraint.targetValue;
+      }
+    }
+    return F;
+  }
+
+  function solveMultipleShooting(
+    dynamics,
+    initialNodes,
+    initialSegmentTimes,
+    constraint = { type: "MINIMUM_NORM", targetValue: 0, stateIndex: -1 },
+    tol = 1e-11,
+    maxIterations = 35
+  ) {
+    const M = initialNodes.length;
+    let nodes = initialNodes.map((n) => n.slice(0, 6));
+    let totalT = initialSegmentTimes.reduce((a, b) => a + b, 0.0);
+    const weights = initialSegmentTimes.map((dt) => dt / totalT);
+
+    const numVars = 6 * M + 1;
+    const periodVarIdx = 6 * M;
+
+    const x0Init = nodes[0].slice(0, 6);
+    const f0Init = Array.from(dynamics.derivative(x0Init));
+    const f0Norm = vecNorm(f0Init) || 1.0;
+    const anchorY0 = Math.abs(x0Init[1]) < 1e-8 && Math.abs(x0Init[4]) > 1e-5;
+
+    const hasExtra =
+      constraint.type !== "MINIMUM_NORM" &&
+      !(anchorY0 && constraint.type === "FIX_STATE_ELEMENT" && constraint.stateIndex === 1);
+
+    const phaseRow = 6 * M;
+    const extraRow = 6 * M + 1;
+    const numConstraints = 6 * M + 1 + (hasExtra ? 1 : 0);
+
+    let defectNorm = Infinity;
+    let prop = new Array(M);
+    for (let k = 0; k < M; k++) {
+      prop[k] = propagateWithStm(dynamics, nodes[k], weights[k] * totalT);
+    }
+    let iter = 0;
+
+    for (iter = 0; iter < maxIterations; iter++) {
+      const F = evaluateDefectVector(
+        dynamics, nodes, totalT, prop, x0Init, f0Init, f0Norm,
+        anchorY0, constraint, hasExtra, phaseRow, extraRow, numConstraints
+      );
+      defectNorm = vecNorm(F);
+      if (!Number.isFinite(defectNorm) || defectNorm < tol) break;
+
+      // Assemble Jacobian DF (numConstraints x numVars)
+      const DF = Array.from({ length: numConstraints }, () => new Float64Array(numVars));
+      for (let k = 0; k < M; k++) {
+        const next = (k + 1) % M;
+        const rowOff = k * 6;
+        const colCurr = k * 6;
+        const colNext = next * 6;
+        for (let r = 0; r < 6; r++) {
+          for (let c = 0; c < 6; c++) {
+            DF[rowOff + r][colCurr + c] = prop[k].stm[r][c];
+          }
+          DF[rowOff + r][colNext + r] -= 1.0;
+          DF[rowOff + r][periodVarIdx] = weights[k] * prop[k].finalDerivative[r];
+        }
+      }
+
+      if (anchorY0) {
+        DF[phaseRow][1] = 1.0;
+      } else {
+        for (let i = 0; i < 6; i++) DF[phaseRow][i] = f0Init[i] / f0Norm;
+      }
+
+      if (hasExtra) {
+        if (constraint.type === "FIX_PERIOD") {
+          DF[extraRow][periodVarIdx] = 1.0;
+        } else if (constraint.type === "FIX_JACOBI") {
+          const dCdX0 = dynamics.computeJacobiGradient(nodes[0]);
+          for (let i = 0; i < 6; i++) DF[extraRow][i] = dCdX0[i];
+        } else if (constraint.type === "FIX_STATE_ELEMENT") {
+          DF[extraRow][constraint.stateIndex] = 1.0;
+        }
+      }
+
+      const deltaZ = solveMinimumNormSvd(DF, F);
+
+      // Backtracking line search
+      let alpha = 1.0;
+      let bestNodes = null;
+      let bestT = totalT;
+      let bestNorm = defectNorm;
+      let bestProp = prop;
+      let found = false;
+
+      for (let ls = 0; ls < 8; ls++) {
+        const trialNodes = nodes.map((nk, k) => {
+          const out = nk.slice(0, 6);
+          for (let i = 0; i < 6; i++) out[i] += alpha * deltaZ[k * 6 + i];
+          return out;
+        });
+        const trialT = totalT + alpha * deltaZ[periodVarIdx];
+        if (trialT > 1e-4) {
+          const trialProp = new Array(M);
+          let ok = true;
+          for (let k = 0; k < M; k++) {
+            trialProp[k] = propagateWithStm(dynamics, trialNodes[k], weights[k] * trialT);
+            if (trialProp[k].failed) { ok = false; break; }
+          }
+          if (ok) {
+            const trialF = evaluateDefectVector(
+              dynamics, trialNodes, trialT, trialProp, x0Init, f0Init, f0Norm,
+              anchorY0, constraint, hasExtra, phaseRow, extraRow, numConstraints
+            );
+            const trialNorm = vecNorm(trialF);
+            if (Number.isFinite(trialNorm) && (trialNorm < bestNorm || (!found && ls === 7))) {
+              bestNodes = trialNodes;
+              bestT = trialT;
+              bestNorm = trialNorm;
+              bestProp = trialProp;
+              found = true;
+              if (trialNorm < defectNorm) break;
+            }
+          }
+        }
+        alpha *= 0.5;
+      }
+
+      if (!found) break;
+      nodes = bestNodes;
+      totalT = bestT;
+      defectNorm = bestNorm;
+      prop = bestProp;
+    }
+
+    const finalTimes = weights.map((w) => w * totalT);
+    const segmentStms = [];
+    const finalC = dynamics.computeJacobi(nodes[0]);
+    let maxJacobiDrift = 0.0;
+    for (let k = 0; k < M; k++) {
+      if (!prop[k]) prop[k] = propagateWithStm(dynamics, nodes[k], finalTimes[k]);
+      segmentStms.push(prop[k].stm);
+      maxJacobiDrift = Math.max(maxJacobiDrift, Math.abs(dynamics.computeJacobi(nodes[k]) - finalC));
+    }
+
+    const stability = computeStabilityAnalysis(segmentStms, totalT);
+    return {
+      nodes,
+      segmentTimes: finalTimes,
+      totalPeriod: totalT,
+      jacobiConstant: finalC,
+      maxJacobiDrift,
+      finalDefectNorm: defectNorm,
+      iterations: iter,
+      converged: Number.isFinite(defectNorm) && defectNorm < tol,
+      segmentStms,
+      stability,
+    };
+  }
+
+  function refineOrbit(targetMu, seedMu, initialState, initialPeriod, numNodes, constraint, tol, maxIter) {
+    const seedDyn = new CR3BPDynamics(seedMu);
+    const targetDyn = new CR3BPDynamics(targetMu);
+    const initialNodes = seedNodesFromInitialState(seedDyn, initialState, initialPeriod, numNodes);
+    const segmentTimes = new Array(initialNodes.length).fill(initialPeriod / initialNodes.length);
+    return solveMultipleShooting(targetDyn, initialNodes, segmentTimes, constraint, tol, maxIter);
+  }
+
+  // JPL Periodic Orbits API parser (matches PeriodicOrbitsClient.java)
+  function parseJplResponse(rawJson) {
+    const json = typeof rawJson === "string" ? JSON.parse(rawJson) : rawJson;
+    if (json.warning) {
+      return { warning: json.warning, count: 0, orbits: [], system: json.system || null };
+    }
+    const sys = json.system || {};
+    const fields = json.fields || [];
+    const idx = {};
+    fields.forEach((f, i) => { idx[f] = i; });
+    const parseNum = (v) => (typeof v === "number" ? v : parseFloat(String(v).trim()));
+
+    const orbits = (json.data || []).map((row, rowIndex) => ({
+      index: rowIndex,
+      state: [
+        parseNum(row[idx.x]),
+        parseNum(row[idx.y]),
+        parseNum(row[idx.z]),
+        parseNum(row[idx.vx]),
+        parseNum(row[idx.vy]),
+        parseNum(row[idx.vz]),
+      ],
+      jacobi: parseNum(row[idx.jacobi]),
+      period: parseNum(row[idx.period]),
+      stability: parseNum(row[idx.stability]),
+    }));
+
+    return {
+      warning: null,
+      count: orbits.length,
+      system: {
+        name: sys.name || "unknown",
+        mass_ratio: sys.mass_ratio !== undefined ? parseNum(sys.mass_ratio) : null,
+        lunit: sys.lunit !== undefined ? parseNum(sys.lunit) : null,
+        tunit: sys.tunit !== undefined ? parseNum(sys.tunit) : null,
+      },
+      orbits,
+    };
+  }
+
+  globalScope.CR3BPEngine = {
+    JPL_EARTH_MOON_MU,
+    OREKIT_EARTH_MOON_MU,
+    SYSTEMS,
+    VERIFIED_PRESETS,
+    CR3BPDynamics,
+    computeLagrangePoints,
+    dopri5Integrate,
+    propagateWithStm,
+    propagateStateOnly,
+    propagateTrajectory,
+    svdDecompose,
+    solveMinimumNormSvd,
+    seedNodesFromInitialState,
+    solveMultipleShooting,
+    refineOrbit,
+    computeStabilityAnalysis,
+    parseJplResponse,
+  };
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
+
+<!-- =========================================================================
+     INTERACTIVE UI & PLOTLY 3D ROTATING-FRAME VISUALIZATION
+     ========================================================================= -->
+<script>
+(function () {
+  "use strict";
+  const E = window.CR3BPEngine;
+  const ORBIT_COLORS = [
+    "#0f6e8c", "#dd6b20", "#2f855a", "#7c3aed",
+    "#c53030", "#0891b2", "#b45309", "#db2777",
+  ];
+
+  // Family metadata per NASA/JPL Periodic Orbits API documentation
+  const FAMILY_RULES = {
+    halo:      { libr: ["1", "2", "3"], branch: [["N", "N (Northern)"], ["S", "S (Southern)"]] },
+    lyapunov:  { libr: ["1", "2", "3"], branch: null },
+    axial:     { libr: ["1", "2", "3"], branch: null },
+    vertical:  { libr: ["1", "2", "3"], branch: null },
+    short:     { libr: ["4", "5"],      branch: null },
+    longp:     { libr: ["4", "5"],      branch: null },
+    butterfly: { libr: null,            branch: [["N", "N (Northern)"], ["S", "S (Southern)"]] },
+    dragonfly: { libr: null,            branch: [["N", "N (Northern)"], ["S", "S (Southern)"]] },
+    lpo:       { libr: null,            branch: [["E", "E (Eastern)"], ["W", "W (Western)"]] },
+    resonant:  { libr: null,            branch: "free" },
+    dro:       { libr: null,            branch: null },
+    dpo:       { libr: null,            branch: null },
+  };
+
+  // Application state
+  const state = {
+    orbits: [],           // plotted orbit layers
+    selectedOrbitId: null,
+    nextId: 1,
+    darkTheme: false,
+    seedMu: E.JPL_EARTH_MOON_MU,
+    activeSysId: "earth-moon",
+    activeSysMeta: { ...E.SYSTEMS["earth-moon"] },
+    jplCatalog: null,     // last parsed JPL response
+    selectedPresetId: E.VERIFIED_PRESETS[0].id,
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  // -------------------------------------------------------------------------
+  // UI Helpers & Tab Switching
+  // -------------------------------------------------------------------------
+  function setBanner(elId, kind, html) {
+    const el = $(elId);
+    el.className = "status-banner" + (kind ? " " + kind : "");
+    el.innerHTML = html || "";
+  }
+
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
+      btn.classList.add("active");
+      $(btn.dataset.tab).classList.add("active");
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // System & JPL API Query Builder
+  // -------------------------------------------------------------------------
+  function syncSystemMetadata(sysId, overrides = null) {
+    const base = E.SYSTEMS[sysId] || E.SYSTEMS["earth-moon"];
+    state.activeSysId = sysId;
+    state.activeSysMeta = {
+      ...base,
+      mu: overrides?.mass_ratio || base.mu,
+      lunitKm: overrides?.lunit || base.lunitKm,
+      tunitSec: overrides?.tunit || base.tunitSec,
+    };
+    state.seedMu = state.activeSysMeta.mu;
+    $("ms-mu").value = state.activeSysMeta.mu;
+    updateDispLabels();
+  }
+
+  function updateDispLabels() {
+    const s = state.activeSysMeta;
+    $("disp-origin").options[1].text = `${s.secondaryName}-Centered`;
+    $("disp-primary").nextElementSibling.textContent = `Primary (${s.primaryName})`;
+  }
+
+  function updateJplFamilyFields() {
+    const fam = $("jpl-family").value;
+    const rule = FAMILY_RULES[fam] || { libr: null, branch: null };
+
+    const librWrap = $("wrap-jpl-libr");
+    const librSel = $("jpl-libr");
+    if (rule.libr) {
+      librWrap.style.display = "";
+      const prev = librSel.value;
+      librSel.innerHTML = rule.libr.map((v) => `<option value="${v}">L${v}</option>`).join("");
+      librSel.value = rule.libr.includes(prev) ? prev : rule.libr[0];
+    } else {
+      librWrap.style.display = "none";
+    }
+
+    const brWrap = $("wrap-jpl-branch");
+    const brSel = $("jpl-branch");
+    const resWrap = $("wrap-jpl-resbranch");
+    if (rule.branch === "free") {
+      brWrap.style.display = "none";
+      resWrap.style.display = "";
+    } else if (Array.isArray(rule.branch)) {
+      resWrap.style.display = "none";
+      brWrap.style.display = "";
+      const prev = brSel.value;
+      brSel.innerHTML = rule.branch.map(([v, lbl]) => `<option value="${v}">${lbl}</option>`).join("");
+      brSel.value = rule.branch.some(([v]) => v === prev) ? prev : rule.branch[0][0];
+    } else {
+      brWrap.style.display = "none";
+      resWrap.style.display = "none";
+    }
+    updateJplUrlPreview();
+  }
+
+  function buildJplApiUrl() {
+    const fam = $("jpl-family").value;
+    const rule = FAMILY_RULES[fam] || {};
+    const params = new URLSearchParams();
+    params.set("sys", $("jpl-sys").value);
+    params.set("family", fam);
+    if (rule.libr) params.set("libr", $("jpl-libr").value);
+    if (rule.branch === "free") {
+      const rb = $("jpl-resbranch").value.trim();
+      if (rb) params.set("branch", rb);
+    } else if (Array.isArray(rule.branch)) {
+      params.set("branch", $("jpl-branch").value);
+    }
+
+    const pmin = $("jpl-pmin").value.trim();
+    const pmax = $("jpl-pmax").value.trim();
+    if (pmin) params.set("periodmin", pmin);
+    if (pmax) params.set("periodmax", pmax);
+    if (pmin || pmax) params.set("periodunits", $("jpl-punits").value);
+
+    const cmin = $("jpl-cmin").value.trim();
+    const cmax = $("jpl-cmax").value.trim();
+    if (cmin) params.set("jacobimin", cmin);
+    if (cmax) params.set("jacobimax", cmax);
+
+    const smin = $("jpl-smin").value.trim();
+    const smax = $("jpl-smax").value.trim();
+    if (smin) params.set("stabmin", smin);
+    if (smax) params.set("stabmax", smax);
+
+    return "https://ssd-api.jpl.nasa.gov/periodic_orbits.api?" + params.toString();
+  }
+
+  function updateJplUrlPreview() {
+    const url = buildJplApiUrl();
+    $("jpl-url-preview").textContent = url;
+    $("link-open-jpl").href = url;
+  }
+
+  function populateJplResults(parsed, sourceTag) {
+    if (parsed.warning) {
+      setBanner("jpl-status", "warn", `JPL API warning: ${parsed.warning}`);
+      $("jpl-results").classList.remove("visible");
+      return;
+    }
+    if (!parsed.orbits.length) {
+      setBanner("jpl-status", "warn", "No matching orbits returned for these filters.");
+      $("jpl-results").classList.remove("visible");
+      return;
+    }
+
+    state.jplCatalog = parsed;
+    if (parsed.system) {
+      const sysKey = (parsed.system.name || $("jpl-sys").value).toLowerCase();
+      if (E.SYSTEMS[sysKey]) $("jpl-sys").value = sysKey;
+      syncSystemMetadata($("jpl-sys").value, parsed.system);
+    }
+
+    const tDay = state.activeSysMeta.tunitSec / 86400.0;
+    const slider = $("jpl-orbit-slider");
+    const sel = $("jpl-orbit-select");
+    slider.min = 0;
+    slider.max = parsed.orbits.length - 1;
+    slider.value = Math.floor(parsed.orbits.length / 2);
+
+    sel.innerHTML = parsed.orbits
+      .map((o, i) => {
+        const d = (o.period * tDay).toFixed(2);
+        return `<option value="${i}">#${i} | T=${o.period.toFixed(4)} TU (${d}d) | C=${o.jacobi.toFixed(4)} | s=${o.stability.toFixed(2)}</option>`;
+      })
+      .join("");
+    sel.value = slider.value;
+
+    $("jpl-results-label").textContent =
+      `JPL Catalog (${parsed.count} orbits · μ=${state.activeSysMeta.mu.toExponential(6)})`;
+    $("jpl-results").classList.add("visible");
+    setBanner("jpl-status", "success", `Loaded <strong>${parsed.count}</strong> orbits from ${sourceTag}. Select an orbit below and click <strong>Solve &amp; Plot</strong>.`);
+    loadJplOrbitIntoCustom(Number(sel.value));
+  }
+
+  function loadJplOrbitIntoCustom(idx) {
+    if (!state.jplCatalog || !state.jplCatalog.orbits[idx]) return;
+    const orb = state.jplCatalog.orbits[idx];
+    const fam = $("jpl-family").value.toUpperCase();
+    const rule = FAMILY_RULES[$("jpl-family").value] || {};
+    const librTxt = rule.libr ? ` L${$("jpl-libr").value}` : "";
+    const brTxt = Array.isArray(rule.branch) ? `-${$("jpl-branch").value}` : "";
+    loadSeedIntoCustomForm({
+      name: `JPL ${fam}${librTxt}${brTxt} #${idx}`,
+      state: orb.state,
+      period: orb.period,
+      mu: state.activeSysMeta.mu,
+    });
+  }
+
+  async function fetchFromJplApi() {
+    const rawUrl = buildJplApiUrl();
+    const proxy = $("jpl-proxy").value.trim();
+    const fetchUrl = proxy ? proxy + encodeURIComponent(rawUrl) : rawUrl;
+    setBanner("jpl-status", "info", "Querying NASA/JPL Periodic Orbits API…");
+
+    try {
+      const resp = await fetch(fetchUrl);
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status} ${resp.statusText}`);
+      }
+      const text = await resp.text();
+      const parsed = E.parseJplResponse(text);
+      populateJplResults(parsed, proxy ? "JPL API (via proxy)" : "JPL API");
+    } catch (err) {
+      $("details-jpl-import").open = true;
+      setBanner(
+        "jpl-status",
+        "warn",
+        `Direct browser fetch was blocked (likely NASA/JPL CORS policy on GitHub Pages: <code>${err.message}</code>).<br>` +
+        `<strong>Quick workflow:</strong> Click <strong>Open JSON Tab</strong> above, copy the JSON text, paste it below, and click <strong>Load Pasted JSON</strong> — or configure a free Cloudflare Worker proxy (see <em>JPL CORS &amp; Solver Guide</em>).`
+      );
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Presets & Custom State Form
+  // -------------------------------------------------------------------------
+  function renderPresetList() {
+    const container = $("preset-list");
+    const tDay = E.SYSTEMS["earth-moon"].tunitSec / 86400.0;
+    container.innerHTML = E.VERIFIED_PRESETS.map((p) => {
+      const sel = p.id === state.selectedPresetId ? " selected" : "";
+      const pDays = (p.period * tDay).toFixed(2);
+      return `
+        <div class="preset-item${sel}" data-preset="${p.id}">
+          <div>
+            <div class="preset-name">${p.name}</div>
+            <div class="preset-meta">T=${p.period.toFixed(4)} TU (${pDays}d) · C=${p.jacobi.toFixed(4)} · s=${p.stability.toFixed(2)}</div>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" data-plot-preset="${p.id}">Plot</button>
+        </div>
+      `;
+    }).join("");
+
+    container.querySelectorAll(".preset-item").forEach((el) => {
+      el.addEventListener("click", (ev) => {
+        const pid = el.dataset.preset;
+        const preset = E.VERIFIED_PRESETS.find((x) => x.id === pid);
+        if (!preset) return;
+        state.selectedPresetId = pid;
+        syncSystemMetadata(preset.sys);
+        loadSeedIntoCustomForm(preset);
+        renderPresetList();
+        if (ev.target.dataset.plotPreset) {
+          runSolveAndAddCurrent();
+        }
+      });
+    });
+  }
+
+  function loadSeedIntoCustomForm(seed) {
+    $("custom-name").value = seed.name || "CR3BP Orbit";
+    $("ic-x").value = seed.state[0];
+    $("ic-y").value = seed.state[1];
+    $("ic-z").value = seed.state[2];
+    $("ic-vx").value = seed.state[3];
+    $("ic-vy").value = seed.state[4];
+    $("ic-vz").value = seed.state[5];
+    $("ic-period").value = seed.period;
+    state.seedMu = seed.mu ?? state.activeSysMeta.mu;
+    syncConstraintDefaultTarget();
+  }
+
+  function readCustomForm() {
+    return {
+      name: $("custom-name").value.trim() || "CR3BP Orbit",
+      state: [
+        parseFloat($("ic-x").value),
+        parseFloat($("ic-y").value),
+        parseFloat($("ic-z").value),
+        parseFloat($("ic-vx").value),
+        parseFloat($("ic-vy").value),
+        parseFloat($("ic-vz").value),
+      ],
+      period: parseFloat($("ic-period").value),
+    };
+  }
+
+  function syncConstraintDefaultTarget() {
+    const mode = $("ms-constraint").value;
+    const wrap = $("wrap-ms-target");
+    if (mode === "MINIMUM_NORM") {
+      wrap.style.display = "none";
+      return;
+    }
+    wrap.style.display = "";
+    const form = readCustomForm();
+    const dyn = new E.CR3BPDynamics(parseFloat($("ms-mu").value) || state.activeSysMeta.mu);
+    const labelMap = {
+      FIX_PERIOD: ["Target Period T [TU]", form.period],
+      FIX_JACOBI: ["Target Jacobi C", dyn.computeJacobi(form.state)],
+      FIX_X0: ["Target x0 [LU]", form.state[0]],
+      FIX_Z0: ["Target z0 [LU]", form.state[2]],
+      FIX_VY0: ["Target vy0 [VU]", form.state[4]],
+    };
+    const [lbl, val] = labelMap[mode];
+    $("ms-target-label").textContent = lbl;
+    $("ms-target").value = Number.isFinite(val) ? Number(val.toFixed(10)) : "";
+  }
+
+  function buildConstraintFromUI() {
+    const mode = $("ms-constraint").value;
+    const val = parseFloat($("ms-target").value);
+    if (mode === "FIX_PERIOD") return { type: "FIX_PERIOD", targetValue: val, stateIndex: -1 };
+    if (mode === "FIX_JACOBI") return { type: "FIX_JACOBI", targetValue: val, stateIndex: -1 };
+    if (mode === "FIX_X0") return { type: "FIX_STATE_ELEMENT", targetValue: val, stateIndex: 0 };
+    if (mode === "FIX_Z0") return { type: "FIX_STATE_ELEMENT", targetValue: val, stateIndex: 2 };
+    if (mode === "FIX_VY0") return { type: "FIX_STATE_ELEMENT", targetValue: val, stateIndex: 4 };
+    return { type: "MINIMUM_NORM", targetValue: 0, stateIndex: -1 };
+  }
+
+  // -------------------------------------------------------------------------
+  // Run Multiple Shooting & Propagate
+  // -------------------------------------------------------------------------
+  function computeAndAddOrbit(seed, overrideOptions = {}) {
+    const runMs = overrideOptions.runMs ?? $("ms-enable").checked;
+    const targetMu = overrideOptions.targetMu ?? parseFloat($("ms-mu").value);
+    const numNodes = Math.max(4, Math.min(24, parseInt($("ms-nodes").value, 10) || 12));
+    const revs = Math.max(0.5, Math.min(6, parseFloat($("ms-revs").value) || 1));
+    const tol = parseFloat($("ms-tol").value) || 1e-11;
+    const maxIter = Math.max(5, Math.min(80, parseInt($("ms-maxiter").value, 10) || 35));
+    const constraint = overrideOptions.constraint ?? buildConstraintFromUI();
+
+    if (!Number.isFinite(targetMu) || targetMu <= 0 || targetMu >= 0.5) {
+      setBanner("solver-status", "error", "Target mass ratio μ must be in (0, 0.5).");
+      return null;
+    }
+    if (!Number.isFinite(seed.period) || seed.period <= 0 || seed.state.some((v) => !Number.isFinite(v))) {
+      setBanner("solver-status", "error", "Invalid initial state or orbital period.");
+      return null;
+    }
+
+    const t0Perf = performance.now();
+    const targetDyn = new E.CR3BPDynamics(targetMu);
+    let solution = null;
+    let x0Plot = seed.state.slice(0, 6);
+    let periodPlot = seed.period;
+
+    if (runMs) {
+      solution = E.refineOrbit(
+        targetMu,
+        seed.mu ?? state.seedMu ?? targetMu,
+        seed.state,
+        seed.period,
+        numNodes,
+        constraint,
+        tol,
+        maxIter
+      );
+      x0Plot = solution.nodes[0].slice(0, 6);
+      periodPlot = solution.totalPeriod;
+    } else {
+      // Raw propagation + single-rev monodromy stability check
+      const segNodes = E.seedNodesFromInitialState(targetDyn, x0Plot, periodPlot, Math.min(numNodes, 8));
+      const dtSeg = periodPlot / segNodes.length;
+      const stms = segNodes.map((n) => E.propagateWithStm(targetDyn, n, dtSeg).stm);
+      const stability = E.computeStabilityAnalysis(stms, periodPlot);
+      const endState = E.propagateStateOnly(targetDyn, x0Plot, periodPlot);
+      let dSq = 0;
+      for (let i = 0; i < 6; i++) dSq += (endState[i] - x0Plot[i]) ** 2;
+      solution = {
+        nodes: segNodes,
+        totalPeriod: periodPlot,
+        jacobiConstant: targetDyn.computeJacobi(x0Plot),
+        maxJacobiDrift: 0.0,
+        finalDefectNorm: Math.sqrt(dSq),
+        iterations: 0,
+        converged: false,
+        rawOnly: true,
+        stability,
+      };
+    }
+
+    const traj = E.propagateTrajectory(targetDyn, x0Plot, periodPlot * revs);
+    const elapsedMs = (performance.now() - t0Perf).toFixed(0);
+
+    const id = state.nextId++;
+    const color = ORBIT_COLORS[(id - 1) % ORBIT_COLORS.length];
+    const layer = {
+      id,
+      name: seed.name || `Orbit #${id}`,
+      color,
+      visible: true,
+      mu: targetMu,
+      sysMeta: { ...state.activeSysMeta, mu: targetMu },
+      initialState: x0Plot,
+      period: periodPlot,
+      revs,
+      solution,
+      trajectory: traj,
+      elapsedMs,
+    };
+
+    state.orbits.push(layer);
+    state.selectedOrbitId = id;
+    renderLayers();
+    renderTelemetry();
+    renderPlot3D();
+
+    if (runMs) {
+      const kind = solution.converged ? "success" : "warn";
+      setBanner(
+        "solver-status",
+        kind,
+        `${solution.converged ? "Converged" : "Stopped"} in <strong>${solution.iterations}</strong> iter ` +
+        `(||F||<sub>2</sub> = <code>${solution.finalDefectNorm.toExponential(2)}</code>, ${elapsedMs} ms).`
+      );
+    } else {
+      setBanner(
+        "solver-status",
+        "info",
+        `Propagated raw initial state (${revs} rev, closure gap = <code>${solution.finalDefectNorm.toExponential(2)}</code>, ${elapsedMs} ms).`
+      );
+    }
+    return layer;
+  }
+
+  function runSolveAndAddCurrent() {
+    const form = readCustomForm();
+    computeAndAddOrbit({ ...form, mu: state.seedMu });
+  }
+
+  // -------------------------------------------------------------------------
+  // Orbit Layers Manager & Telemetry
+  // -------------------------------------------------------------------------
+  function renderLayers() {
+    $("orbit-count").textContent = String(state.orbits.length);
+    const list = $("layer-list");
+    if (!state.orbits.length) {
+      list.innerHTML = `<div style="font-size:12px; color:var(--text-muted); padding:6px 2px;">No orbits plotted yet. Select a preset or fetch from JPL above.</div>`;
+      return;
+    }
+    list.innerHTML = state.orbits.map((o) => {
+      const active = o.id === state.selectedOrbitId ? " active" : "";
+      const pDays = (o.period * o.sysMeta.tunitSec / 86400.0).toFixed(2);
+      const badge = o.solution.rawOnly ? "raw" : (o.solution.converged ? "✓" : "!");
+      const stab = o.solution.stability ? o.solution.stability.stabilityIndex.toFixed(2) : "—";
+      return `
+        <div class="layer-item${active}" data-layer="${o.id}">
+          <span class="layer-swatch" style="background:${o.color}; opacity:${o.visible ? 1 : 0.3};"></span>
+          <div class="layer-info">
+            <div class="layer-name">${o.name}</div>
+            <div class="layer-sub">[${badge}] T=${pDays}d · C=${o.solution.jacobiConstant.toFixed(4)} · s=${stab}</div>
+          </div>
+          <div class="layer-actions">
+            <button type="button" class="icon-btn" title="Toggle visibility" data-toggle="${o.id}">${o.visible ? "👁" : "○"}</button>
+            <button type="button" class="icon-btn del" title="Remove orbit" data-remove="${o.id}">×</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    list.querySelectorAll(".layer-item").forEach((el) => {
+      el.addEventListener("click", (ev) => {
+        const toggleId = ev.target.dataset.toggle ? Number(ev.target.dataset.toggle) : null;
+        const removeId = ev.target.dataset.remove ? Number(ev.target.dataset.remove) : null;
+        if (toggleId) {
+          const item = state.orbits.find((x) => x.id === toggleId);
+          if (item) { item.visible = !item.visible; renderLayers(); renderPlot3D(); }
+          return;
+        }
+        if (removeId) {
+          state.orbits = state.orbits.filter((x) => x.id !== removeId);
+          if (state.selectedOrbitId === removeId) {
+            state.selectedOrbitId = state.orbits.length ? state.orbits[state.orbits.length - 1].id : null;
+          }
+          renderLayers();
+          renderTelemetry();
+          renderPlot3D();
+          return;
+        }
+        state.selectedOrbitId = Number(el.dataset.layer);
+        const selOrbit = state.orbits.find((x) => x.id === state.selectedOrbitId);
+        if (selOrbit) {
+          loadSeedIntoCustomForm({
+            name: selOrbit.name,
+            state: selOrbit.initialState,
+            period: selOrbit.period,
+            mu: selOrbit.mu,
+          });
+        }
+        renderLayers();
+        renderTelemetry();
+      });
+    });
+  }
+
+  function renderTelemetry() {
+    const o = state.orbits.find((x) => x.id === state.selectedOrbitId);
+    if (!o) {
+      $("tel-name").textContent = "No orbit selected";
+      $("tel-badge").textContent = "—";
+      $("tel-badge").className = "pill raw";
+      ["m-defect", "m-period", "m-jacobi", "m-stab", "m-symp", "m-r2min"].forEach((id) => { $(id).textContent = "—"; });
+      $("tel-state-pre").textContent = "—";
+      return;
+    }
+
+    const sol = o.solution;
+    const st = sol.stability;
+    const lKm = o.sysMeta.lunitKm;
+    const tSec = o.sysMeta.tunitSec;
+    const pDays = (o.period * tSec) / 86400.0;
+
+    $("tel-name").textContent = `${o.name} (${o.sysMeta.label}, μ=${o.mu.toFixed(10)})`;
+    if (sol.rawOnly) {
+      $("tel-badge").textContent = "Raw Propagation";
+      $("tel-badge").className = "pill raw";
+    } else if (sol.converged) {
+      $("tel-badge").textContent = `Converged (${sol.iterations} iters)`;
+      $("tel-badge").className = "pill ok";
+    } else {
+      $("tel-badge").textContent = `Unconverged (${sol.iterations} iters)`;
+      $("tel-badge").className = "pill warn";
+    }
+
+    $("m-defect").textContent = sol.finalDefectNorm.toExponential(2);
+    $("m-iters").textContent = sol.rawOnly ? "1-rev closure gap" : `${sol.nodes.length} nodes · ${o.elapsedMs} ms`;
+
+    $("m-period").textContent = `${o.period.toFixed(6)} TU`;
+    $("m-period-days").textContent = `${pDays.toFixed(3)} days (${(pDays * 24).toFixed(1)} h)`;
+
+    $("m-jacobi").textContent = sol.jacobiConstant.toFixed(7);
+    $("m-jacobi-drift").textContent = `Drift ΔC = ${o.trajectory.maxJacobiDrift.toExponential(2)}`;
+
+    if (st) {
+      $("m-stab").textContent = `s = ${st.stabilityIndex.toFixed(4)}`;
+      $("m-broucke").textContent = `ν₁=${st.brouckeNu1.toFixed(3)}, ν₂=${st.brouckeNu2.toFixed(3)}`;
+      $("m-symp").textContent = st.symplecticError.toExponential(2);
+      $("m-lyap").textContent = `|λ|max=${st.maxEigenvalueModulus.toFixed(2)} · σu=${st.lyapunovExponent.toFixed(3)}/TU`;
+    }
+
+    const r2MinKm = o.trajectory.minR2 * lKm;
+    const altKm = r2MinKm - o.sysMeta.r2Km;
+    $("m-r2min").textContent = `${r2MinKm.toLocaleString(undefined, { maximumFractionDigits: 1 })} km`;
+    $("m-r2alt").textContent = altKm >= 0
+      ? `Alt: +${altKm.toLocaleString(undefined, { maximumFractionDigits: 0 })} km above ${o.sysMeta.secondaryName}`
+      : `⚠ Sub-surface (${altKm.toFixed(0)} km)`;
+
+    const s = o.initialState;
+    $("tel-state-pre").textContent =
+      `x0  = ${s[0].toPrecision(15)}\n` +
+      `y0  = ${s[1].toPrecision(15)}\n` +
+      `z0  = ${s[2].toPrecision(15)}\n` +
+      `vx0 = ${s[3].toPrecision(15)}\n` +
+      `vy0 = ${s[4].toPrecision(15)}\n` +
+      `vz0 = ${s[5].toPrecision(15)}\n` +
+      `T   = ${o.period.toPrecision(15)} TU (${pDays.toFixed(6)} days) | mu = ${o.mu}`;
+  }
+
+  // -------------------------------------------------------------------------
+  // Plotly 3D Rotating-Frame Renderer (Mind the Dimensions!)
+  // -------------------------------------------------------------------------
+  function buildSphereSurface(centerX, radius, name, colorscale) {
+    const nT = 37, nP = 19;
+    const xs = [], ys = [], zs = [];
+    for (let i = 0; i < nP; i++) {
+      const phi = (Math.PI * i) / (nP - 1);
+      const sp = Math.sin(phi), cp = Math.cos(phi);
+      const rx = [], ry = [], rz = [];
+      for (let j = 0; j < nT; j++) {
+        const theta = (2 * Math.PI * j) / (nT - 1);
+        rx.push(centerX + radius * Math.cos(theta) * sp);
+        ry.push(radius * Math.sin(theta) * sp);
+        rz.push(radius * cp);
+      }
+      xs.push(rx); ys.push(ry); zs.push(rz);
+    }
+    return {
+      type: "surface",
+      x: xs, y: ys, z: zs,
+      showscale: false,
+      opacity: 0.9,
+      colorscale: [[0, colorscale[0]], [1, colorscale[1]]],
+      hoverinfo: "skip",
+      showlegend: false,
+      name: `${name} surface`,
+    };
+  }
+
+  function renderPlot3D(cameraOverride = null) {
+    const units = $("disp-units").value;        // "nd" | "km"
+    const origin = $("disp-origin").value;      // "barycenter" | "secondary"
+    const lagrangeMode = $("disp-lagrange").value; // "l1l2" | "all" | "none"
+    const showPrimary = $("disp-primary").checked;
+    const showNodes = $("disp-nodes").checked;
+    const showStart = $("disp-start").checked;
+
+    const visibleOrbits = state.orbits.filter((o) => o.visible);
+    const refOrbit = visibleOrbits.find((o) => o.id === state.selectedOrbitId) || visibleOrbits[0];
+    const sys = refOrbit ? refOrbit.sysMeta : state.activeSysMeta;
+    const mu = refOrbit ? refOrbit.mu : (parseFloat($("ms-mu").value) || sys.mu);
+
+    const useKm = units === "km";
+    const posScale = useKm ? sys.lunitKm : 1.0;
+    const velScale = useKm ? (sys.lunitKm / sys.tunitSec) : 1.0;
+    const posUnit = useKm ? "km" : "LU";
+    const velUnit = useKm ? "km/s" : "VU";
+    const cFmt = useKm ? ",.1f" : ".5f";
+    const vFmt = useKm ? ".4f" : ".5f";
+    const shiftNd = origin === "secondary" ? (1.0 - mu) : 0.0;
+    const originLabel = origin === "secondary" ? `${sys.secondaryName}-centered` : "Barycenter";
+
+    const xP1 = (-mu - shiftNd) * posScale;
+    const xP2 = ((1.0 - mu) - shiftNd) * posScale;
+    const r1Plot = useKm ? sys.r1Km : (sys.r1Km / sys.lunitKm);
+    const r2Plot = useKm ? sys.r2Km : (sys.r2Km / sys.lunitKm);
+
+    const lp = E.computeLagrangePoints(mu);
+    const lpList = lagrangeMode === "all"
+      ? ["L1", "L2", "L3", "L4", "L5"]
+      : (lagrangeMode === "l1l2" ? ["L1", "L2"] : []);
+
+    const traces = [];
+
+    // Subtle collinear Primary-Secondary axis line
+    const axisXs = [xP2];
+    if (showPrimary) axisXs.push(xP1);
+    if (lpList.includes("L1")) axisXs.push((lp.L1[0] - shiftNd) * posScale);
+    if (lpList.includes("L2")) axisXs.push((lp.L2[0] - shiftNd) * posScale);
+    if (lpList.includes("L3")) axisXs.push((lp.L3[0] - shiftNd) * posScale);
+    traces.push({
+      type: "scatter3d",
+      mode: "lines",
+      x: [Math.min(...axisXs), Math.max(...axisXs)],
+      y: [0, 0],
+      z: [0, 0],
+      name: `${sys.primaryName}–${sys.secondaryName} axis`,
+      line: {
+        color: state.darkTheme ? "rgba(148,163,184,0.45)" : "rgba(100,116,139,0.45)",
+        width: 2,
+        dash: "dash",
+      },
+      hoverinfo: "skip",
+    });
+
+    // Plotted orbit trajectories
+    for (const o of visibleOrbits) {
+      const pts = o.trajectory.points;
+      const oShift = origin === "secondary" ? (1.0 - o.mu) : 0.0;
+      const oScale = useKm ? o.sysMeta.lunitKm : 1.0;
+      const oVScale = useKm ? (o.sysMeta.lunitKm / o.sysMeta.tunitSec) : 1.0;
+      const tDayFactor = o.sysMeta.tunitSec / 86400.0;
+
+      const xs = [], ys = [], zs = [], cd = [];
+      for (const p of pts) {
+        xs.push((p.s[0] - oShift) * oScale);
+        ys.push(p.s[1] * oScale);
+        zs.push(p.s[2] * oScale);
+        const speed = Math.hypot(p.s[3], p.s[4], p.s[5]) * oVScale;
+        cd.push([p.t, p.t * tDayFactor, p.r2 * oScale, speed, p.C]);
+      }
+
+      traces.push({
+        type: "scatter3d",
+        mode: "lines",
+        name: o.name,
+        x: xs, y: ys, z: zs,
+        line: { color: o.color, width: o.id === state.selectedOrbitId ? 5 : 3.5 },
+        customdata: cd,
+        hovertemplate:
+          `<b>%{fullData.name}</b><br>` +
+          `X: %{x:${cFmt}} ${posUnit}<br>` +
+          `Y: %{y:${cFmt}} ${posUnit}<br>` +
+          `Z: %{z:${cFmt}} ${posUnit}<br>` +
+          `r_${o.sysMeta.secondaryName}: %{customdata[2]:${cFmt}} ${posUnit}<br>` +
+          `|v|: %{customdata[3]:${vFmt}} ${velUnit}<br>` +
+          `C: %{customdata[4]:.6f}<br>` +
+          `t: %{customdata[0]:.4f} TU (%{customdata[1]:.2f} d)<extra></extra>`,
+      });
+
+      if (showStart && xs.length) {
+        traces.push({
+          type: "scatter3d",
+          mode: "markers",
+          name: `${o.name} start`,
+          showlegend: false,
+          x: [xs[0]], y: [ys[0]], z: [zs[0]],
+          marker: { size: 4.5, color: o.color, line: { color: "#ffffff", width: 1 } },
+          hovertemplate: `<b>${o.name} start (t₀)</b><br>X: %{x:${cFmt}} ${posUnit}<br>Y: %{y:${cFmt}} ${posUnit}<br>Z: %{z:${cFmt}} ${posUnit}<extra></extra>`,
+        });
+      }
+
+      if (showNodes && o.solution.nodes && o.solution.nodes.length) {
+        const nx = [], ny = [], nz = [], ntxt = [];
+        o.solution.nodes.forEach((nd, k) => {
+          nx.push((nd[0] - oShift) * oScale);
+          ny.push(nd[1] * oScale);
+          nz.push(nd[2] * oScale);
+          ntxt.push(`Node ${k}`);
+        });
+        traces.push({
+          type: "scatter3d",
+          mode: "markers",
+          name: `${o.name} patch nodes`,
+          showlegend: false,
+          x: nx, y: ny, z: nz,
+          text: ntxt,
+          marker: { size: 3.5, symbol: "circle-open", color: o.color, line: { width: 2 } },
+          hovertemplate: `<b>${o.name} — %{text}</b><br>X: %{x:${cFmt}} ${posUnit}<br>Y: %{y:${cFmt}} ${posUnit}<br>Z: %{z:${cFmt}} ${posUnit}<extra></extra>`,
+        });
+      }
+    }
+
+    // True-scale Secondary body (Moon) sphere + visible center marker
+    traces.push(buildSphereSurface(xP2, r2Plot, sys.secondaryName, sys.secondaryColor));
+    traces.push({
+      type: "scatter3d",
+      mode: "markers+text",
+      name: sys.secondaryName,
+      x: [xP2], y: [0], z: [0],
+      text: [sys.secondaryName],
+      textposition: "top center",
+      textfont: { size: 11, color: state.darkTheme ? "#e2e8f0" : "#334155" },
+      marker: { size: 5, color: sys.secondaryMarker, line: { color: "#1e293b", width: 1 } },
+      hovertemplate:
+        `<b>${sys.secondaryName} (true-scale sphere)</b><br>` +
+        `X: ${xP2.toFixed(useKm ? 1 : 5)} ${posUnit} (Y=0, Z=0)<br>` +
+        `Radius: ${r2Plot.toFixed(useKm ? 1 : 5)} ${posUnit} (${sys.r2Km.toLocaleString()} km)<extra></extra>`,
+    });
+
+    // Optional Primary body (Earth) true-scale sphere + marker
+    if (showPrimary) {
+      traces.push(buildSphereSurface(xP1, r1Plot, sys.primaryName, sys.primaryColor));
+      traces.push({
+        type: "scatter3d",
+        mode: "markers+text",
+        name: sys.primaryName,
+        x: [xP1], y: [0], z: [0],
+        text: [sys.primaryName],
+        textposition: "top center",
+        textfont: { size: 11, color: state.darkTheme ? "#93c5fd" : "#1e3a8a" },
+        marker: { size: 6.5, color: sys.primaryMarker, line: { color: "#0f172a", width: 1 } },
+        hovertemplate:
+          `<b>${sys.primaryName} (true-scale sphere)</b><br>` +
+          `X: ${xP1.toFixed(useKm ? 1 : 5)} ${posUnit} (Y=0, Z=0)<br>` +
+          `Radius: ${r1Plot.toFixed(useKm ? 1 : 5)} ${posUnit} (${sys.r1Km.toLocaleString()} km)<extra></extra>`,
+      });
+    }
+
+    // Lagrange points
+    const lpColors = { L1: "#d97706", L2: "#dc2626", L3: "#9333ea", L4: "#059669", L5: "#0284c7" };
+    for (const lpKey of lpList) {
+      const [lxNd, lyNd, lzNd] = lp[lpKey];
+      const lx = (lxNd - shiftNd) * posScale;
+      const ly = lyNd * posScale;
+      const lz = lzNd * posScale;
+      const distSecNd = Math.hypot(lxNd - (1.0 - mu), lyNd, lzNd);
+      const distSecKm = distSecNd * sys.lunitKm;
+      const col = lpColors[lpKey];
+      traces.push({
+        type: "scatter3d",
+        mode: "markers+text",
+        name: `${lpKey} Lagrange point`,
+        x: [lx], y: [ly], z: [lz],
+        text: [lpKey],
+        textposition: "bottom center",
+        textfont: { size: 11, color: col },
+        marker: { size: 6, symbol: "diamond", color: col, line: { color: "#111827", width: 1 } },
+        hovertemplate:
+          `<b>${sys.label} ${lpKey} Lagrange Point</b><br>` +
+          `X: ${lx.toFixed(useKm ? 1 : 5)} ${posUnit}<br>` +
+          `Y: ${ly.toFixed(useKm ? 1 : 5)} ${posUnit}, Z: 0<br>` +
+          `Distance from ${sys.secondaryName}: ${distSecNd.toFixed(5)} LU (${Math.round(distSecKm).toLocaleString()} km)<extra></extra>`,
+      });
+    }
+
+    const bgPaper = state.darkTheme ? "#0b1120" : "#ffffff";
+    const bgScene = state.darkTheme ? "#0b1120" : "#ffffff";
+    const gridCol = state.darkTheme ? "rgba(148,163,184,0.18)" : "#e2e8f0";
+    const zeroCol = state.darkTheme ? "rgba(148,163,184,0.35)" : "#94a3b8";
+    const txtCol = state.darkTheme ? "#e2e8f0" : "#1e293b";
+
+    const axisStyle = (title) => ({
+      title: { text: title, font: { color: txtCol, size: 12 } },
+      color: txtCol,
+      gridcolor: gridCol,
+      zerolinecolor: zeroCol,
+      backgroundcolor: bgScene,
+      showbackground: state.darkTheme,
+    });
+
+    const layout = {
+      paper_bgcolor: bgPaper,
+      plot_bgcolor: bgPaper,
+      font: { family: "var(--sans)", color: txtCol },
+      title: {
+        text: `${sys.label} Rotating Synodic Frame (${originLabel}, ${posUnit})`,
+        font: { size: 14, color: txtCol },
+        x: 0.02,
+        xanchor: "left",
+      },
+      uirevision: cameraOverride ? `cam-${Date.now()}` : `synodic-${units}-${origin}-${lagrangeMode}-${showPrimary}`,
+      scene: {
+        xaxis: axisStyle(`X [${posUnit}]`),
+        yaxis: axisStyle(`Y [${posUnit}]`),
+        zaxis: axisStyle(`Z [${posUnit}]`),
+        aspectmode: "data",
+        camera: cameraOverride || { eye: { x: 1.45, y: 1.45, z: 0.9 } },
+      },
+      legend: {
+        orientation: "h",
+        yanchor: "bottom",
+        y: 1.01,
+        x: 0.0,
+        font: { size: 11, color: txtCol },
+      },
+      margin: { l: 0, r: 0, b: 0, t: 54 },
+    };
+
+    Plotly.react("plot3d", traces, layout, {
+      responsive: true,
+      displaylogo: false,
+      modeBarButtonsToRemove: ["lasso2d", "select2d"],
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Export Helpers
+  // -------------------------------------------------------------------------
+  function getActiveOrbit() {
+    return state.orbits.find((x) => x.id === state.selectedOrbitId) || null;
+  }
+
+  async function copyText(text, label) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setBanner("solver-status", "success", `Copied ${label} to clipboard.`);
+    } catch {
+      $("tel-state-details").open = true;
+      setBanner("solver-status", "info", `Clipboard blocked — copy directly from the State panel below.`);
+    }
+  }
+
+  $("btn-copy-json").addEventListener("click", () => {
+    const o = getActiveOrbit();
+    if (!o) return;
+    const payload = {
+      name: o.name,
+      system: o.sysMeta.id,
+      mu: o.mu,
+      period_TU: o.period,
+      period_days: (o.period * o.sysMeta.tunitSec) / 86400.0,
+      jacobi: o.solution.jacobiConstant,
+      stability_index: o.solution.stability?.stabilityIndex ?? null,
+      state: {
+        x: o.initialState[0], y: o.initialState[1], z: o.initialState[2],
+        vx: o.initialState[3], vy: o.initialState[4], vz: o.initialState[5],
+      },
+    };
+    copyText(JSON.stringify(payload, null, 2), "refined state JSON");
+  });
+
+  $("btn-copy-java").addEventListener("click", () => {
+    const o = getActiveOrbit();
+    if (!o) return;
+    const s = o.initialState.map((v) => v.toPrecision(16)).join(", ");
+    const snippet =
+      `// ${o.name} (mu=${o.mu}, T=${o.period.toPrecision(16)} TU, C=${o.solution.jacobiConstant.toFixed(8)})\n` +
+      `double[] x0 = new double[]{${s}};\n` +
+      `double period = ${o.period.toPrecision(16)};`;
+    copyText(snippet, "Java double[] snippet");
+  });
+
+  $("btn-download-csv").addEventListener("click", () => {
+    const o = getActiveOrbit();
+    if (!o) return;
+    const lines = ["ElapsedTime,PosX,PosY,PosZ,VelX,VelY,VelZ"];
+    for (const p of o.trajectory.points) {
+      lines.push([p.t, ...p.s].map((v) => v.toPrecision(15)).join(","));
+    }
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${o.name.replace(/[^a-z0-9_-]+/gi, "_")}-synodicCoordinates.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // -------------------------------------------------------------------------
+  // Event Bindings
+  // -------------------------------------------------------------------------
+  ["jpl-sys", "jpl-family", "jpl-libr", "jpl-branch", "jpl-resbranch",
+   "jpl-pmin", "jpl-pmax", "jpl-punits", "jpl-cmin", "jpl-cmax", "jpl-smin", "jpl-smax"]
+    .forEach((id) => {
+      $(id).addEventListener("input", updateJplUrlPreview);
+      $(id).addEventListener("change", updateJplUrlPreview);
+    });
+
+  $("jpl-sys").addEventListener("change", () => {
+    syncSystemMetadata($("jpl-sys").value);
+    renderPlot3D();
+  });
+  $("jpl-family").addEventListener("change", updateJplFamilyFields);
+  $("btn-fetch-jpl").addEventListener("click", fetchFromJplApi);
+
+  $("btn-parse-jpl-json").addEventListener("click", () => {
+    const raw = $("jpl-json-paste").value.trim();
+    if (!raw) {
+      setBanner("jpl-status", "warn", "Paste the JPL API JSON text first.");
+      return;
+    }
+    try {
+      const parsed = E.parseJplResponse(raw);
+      populateJplResults(parsed, "pasted JPL JSON");
+    } catch (err) {
+      setBanner("jpl-status", "error", `Could not parse JSON: ${err.message}`);
+    }
+  });
+
+  $("jpl-file-input").addEventListener("change", (ev) => {
+    const file = ev.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = E.parseJplResponse(String(reader.result));
+        populateJplResults(parsed, file.name);
+      } catch (err) {
+        setBanner("jpl-status", "error", `Could not parse ${file.name}: ${err.message}`);
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  $("jpl-orbit-slider").addEventListener("input", (ev) => {
+    $("jpl-orbit-select").value = ev.target.value;
+    loadJplOrbitIntoCustom(Number(ev.target.value));
+  });
+  $("jpl-orbit-select").addEventListener("change", (ev) => {
+    $("jpl-orbit-slider").value = ev.target.value;
+    loadJplOrbitIntoCustom(Number(ev.target.value));
+  });
+
+  $("btn-jpl-add-one").addEventListener("click", () => {
+    loadJplOrbitIntoCustom(Number($("jpl-orbit-select").value));
+    runSolveAndAddCurrent();
+  });
+
+  $("btn-jpl-add-sweep").addEventListener("click", () => {
+    if (!state.jplCatalog || !state.jplCatalog.orbits.length) return;
+    const n = state.jplCatalog.orbits.length;
+    const count = Math.min(5, n);
+    for (let i = 0; i < count; i++) {
+      const idx = count === 1 ? 0 : Math.round((i * (n - 1)) / (count - 1));
+      loadJplOrbitIntoCustom(idx);
+      const form = readCustomForm();
+      computeAndAddOrbit(
+        { ...form, mu: state.activeSysMeta.mu },
+        { constraint: { type: "MINIMUM_NORM", targetValue: 0, stateIndex: -1 } }
+      );
+    }
+  });
+
+  $("chip-mu-jpl").addEventListener("click", () => { $("ms-mu").value = E.JPL_EARTH_MOON_MU; });
+  $("chip-mu-orekit").addEventListener("click", () => { $("ms-mu").value = E.OREKIT_EARTH_MOON_MU; });
+  $("chip-mu-sys").addEventListener("click", () => { $("ms-mu").value = state.activeSysMeta.mu; });
+  $("ms-constraint").addEventListener("change", syncConstraintDefaultTarget);
+  $("ms-enable").addEventListener("change", () => {
+    $("btn-solve-plot").textContent = $("ms-enable").checked
+      ? "Refine & Add to 3D Plot"
+      : "Propagate Raw & Add to 3D Plot";
+  });
+  $("btn-solve-plot").addEventListener("click", runSolveAndAddCurrent);
+
+  $("btn-clear-all").addEventListener("click", () => {
+    state.orbits = [];
+    state.selectedOrbitId = null;
+    renderLayers();
+    renderTelemetry();
+    renderPlot3D();
+  });
+
+  ["disp-units", "disp-origin", "disp-lagrange", "disp-primary", "disp-nodes", "disp-start"].forEach((id) => {
+    $(id).addEventListener("change", () => renderPlot3D());
+  });
+
+  const CAMERA_PRESETS = {
+    iso: { eye: { x: 1.45, y: 1.45, z: 0.9 }, up: { x: 0, y: 0, z: 1 } },
+    xy:  { eye: { x: 0.0, y: 0.0, z: 2.3 },  up: { x: 0, y: 1, z: 0 } },
+    xz:  { eye: { x: 0.0, y: -2.3, z: 0.0 }, up: { x: 0, y: 0, z: 1 } },
+    yz:  { eye: { x: 2.3, y: 0.0, z: 0.0 },  up: { x: 0, y: 0, z: 1 } },
+  };
+  document.querySelectorAll("[data-cam]").forEach((btn) => {
+    btn.addEventListener("click", () => renderPlot3D(CAMERA_PRESETS[btn.dataset.cam]));
+  });
+
+  $("btn-theme").addEventListener("click", () => {
+    state.darkTheme = !state.darkTheme;
+    $("btn-theme").textContent = state.darkTheme ? "Light 3D" : "Dark Space 3D";
+    renderPlot3D();
+  });
+
+  $("btn-help").addEventListener("click", () => $("help-modal").classList.add("open"));
+  $("btn-close-help").addEventListener("click", () => $("help-modal").classList.remove("open"));
+  $("help-modal").addEventListener("click", (ev) => {
+    if (ev.target === $("help-modal")) $("help-modal").classList.remove("open");
+  });
+
+  $("btn-showcase").addEventListener("click", () => {
+    state.orbits = [];
+    state.selectedOrbitId = null;
+    syncSystemMetadata("earth-moon");
+    $("disp-primary").checked = false;
+    $("disp-origin").value = "barycenter";
+    const showcaseIds = ["l2-nrho-92", "l1-halo-n", "dro-14d", "butterfly-s"];
+    for (const pid of showcaseIds) {
+      const p = E.VERIFIED_PRESETS.find((x) => x.id === pid);
+      if (p) {
+        computeAndAddOrbit(p, {
+          runMs: true,
+          targetMu: E.JPL_EARTH_MOON_MU,
+          constraint: { type: "MINIMUM_NORM", targetValue: 0, stateIndex: -1 },
+        });
+      }
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // Initial Boot: Load Verified Earth-Moon L2 9:2 NRHO & L1 Halo
+  // -------------------------------------------------------------------------
+  updateJplFamilyFields();
+  syncSystemMetadata("earth-moon");
+  renderPresetList();
+  loadSeedIntoCustomForm(E.VERIFIED_PRESETS[0]);
+  $("disp-primary").checked = false; // clean Moon + L1/L2 framing on initial load
+
+  // Plot L2 9:2 NRHO immediately via Generalized Multiple Shooting so visitors see a live 3D orbit on load
+  computeAndAddOrbit(E.VERIFIED_PRESETS[0], {
+    runMs: true,
+    targetMu: E.JPL_EARTH_MOON_MU,
+    constraint: { type: "MINIMUM_NORM", targetValue: 0, stateIndex: -1 },
+  });
+})();
+</script>
+</body>
+</html>
